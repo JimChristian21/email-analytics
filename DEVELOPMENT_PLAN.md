@@ -62,6 +62,7 @@ Status legend: `[x]` done · `[ ]` pending
 
 - Plain SMTP cannot confirm delivery or bounces; only Resend webhooks are supported.
   Other providers (SES, Mailgun) would add a `WebhookHandler` strategy + a `MailProvider` case.
-- Tests run on SQLite; also run them against MySQL (Sail) before deploying.
+- Tests default to in-memory SQLite. Verified green on MySQL 8.4 (Sail, 2026-12-01) with:
+  `docker exec -u sail -e DB_CONNECTION=mysql -e DB_HOST=mysql -e DB_DATABASE=testing -e DB_USERNAME=sail -e DB_PASSWORD=password email-app-laravel.test-1 php artisan test`
 - Analytics days are grouped in UTC (the app timezone).
 - The UI has not yet been clicked through in a real browser (only HTTP-level smoke tests).
