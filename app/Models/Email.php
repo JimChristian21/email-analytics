@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\EmailStatus;
+use App\Enums\RecipientStatus;
+use Database\Factories\EmailFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int|null $email_template_id
+ * @property string $subject
+ * @property string $html_body
+ * @property EmailStatus $status
+ * @property bool $is_marketing
+ * @property bool $track_opens
+ * @property bool $track_clicks
+ * @property Carbon|null $scheduled_at
+ * @property Carbon|null $sent_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
+#[Fillable([
+    'email_template_id', 'subject', 'html_body', 'is_marketing',
+    'track_opens', 'track_clicks', 'scheduled_at',
+])]
+class Email extends Model
+{
+    /** @use HasFactory<EmailFactory> */
+    use HasFactory;
+
+    protected $attributes = [
+        'status' => 'draft',
+    ];
+
+    protected static function booted(): void
+    {
+        // Database cascades skip model events; delete attachments explicitly
+        // so their stored files are removed too.
+        static::deleting(fn (self $email) => $email->attachments->each->delete());
+    }
+
+    /**
+     * @return BelongsTo<EmailTemplate, $this>
+     */
+    public function template(): BelongsTo
+    {
+        return $this->belongsTo(EmailTemplate::class, 'email_template_id');
+    }
+
+    /**
+     * Contacts selected while composing.
+     *
+     * @return BelongsToMany<Contact, $this>
+     */
+    public function contacts(): BelongsToMany
+    {
+        return $this->belongsToMany(Contact::class);
+    }
+
+    /**
+     * Groups selected while composing.
+     *
+     * @return BelongsToMany<ContactGroup, $this>
+     */
+    public function groups(): BelongsToMany
+    {
+        return $this->belongsToMany(ContactGroup::class);
+    }
+
+    /**
+     * @return HasMany<EmailAttachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(EmailAttachment::class);
+    }
+
+    /**
+     * @return HasMany<EmailRecipient, $this>
+     */
+    public function recipients(): HasMany
+    {
+        return $this->hasMany(EmailRecipient::class);
+    }
+
+    /**
+     * @return HasMany<EmailLink, $this>
+     */
+    public function links(): HasMany
+    {
+        return $this->hasMany(EmailLink::class);
+    }
+
+    /**
+     * Marks the email as sent once no recipient is still waiting to be sent.
+     * Safe to call concurrently: the update is conditional.
+     */
+    public function markSentIfComplete(): void
+    {
+        $outstanding = $this->recipients()
+            ->whereIn('status', [RecipientStatus::Pending, RecipientStatus::Sending])
+            ->exists();
+
+        if (! $outstanding) {
+            self::query()
+                ->whereKey($this->id)
+                ->where('status', EmailStatus::Sending)
+                ->update(['status' => EmailStatus::Sent]);
+        }
+    }
+
+    /**
+     * Adds per-email engagement counts used by lists and reports.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function withEngagementCounts(Builder $query): void
+    {
+        $query->withCount([
+            'recipients',
+            'recipients as accepted_count' => fn (Builder $q) => $q->whereNotNull('sent_at'),
+            'recipients as bounced_count' => fn (Builder $q) => $q->whereNotNull('bounced_at'),
+            'recipients as opened_count' => fn (Builder $q) => $q->where('opens_count', '>', 0),
+            'recipients as clicked_count' => fn (Builder $q) => $q->where('clicks_count', '>', 0),
+        ]);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'status' => EmailStatus::class,
+            'is_marketing' => 'boolean',
+            'track_opens' => 'boolean',
+            'track_clicks' => 'boolean',
+            'scheduled_at' => 'datetime',
+            'sent_at' => 'datetime',
+        ];
+    }
+}

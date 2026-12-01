@@ -1,0 +1,67 @@
+# Development Plan
+
+Status legend: `[x]` done · `[ ]` pending
+
+## Phase 1 — Setup, authentication, database, layout ✅
+
+- [x] Scaffold Laravel 13 + Vue starter kit (Inertia v3, TS, Tailwind v4, shadcn-vue) with Pest
+- [x] Sail with MySQL 8.4 + Mailpit; Resend PHP SDK
+- [x] Authentication reduced to login / logout / password reset / password confirm
+- [x] Removed registration, email verification, 2FA, passkeys (code, migrations, UI, tests)
+- [x] `user:create` Artisan command (replaces registration)
+- [x] Migrations: mail_settings, contacts, contact_groups, contact_contact_group, email_templates, emails,
+      contact_email, contact_group_email, email_attachments, email_recipients, email_links, email_events
+- [x] Enums for every status/option set
+- [x] Models with relationships, casts, scopes; factories
+- [x] Sidebar layout (collapsible, light/dark), removed starter marketing page
+- [x] CLAUDE.md, DEVELOPMENT_PLAN.md
+
+## Phase 2 — Contacts, templates, mail settings ✅
+
+- [x] Contacts CRUD, search, status/group filters, pagination
+- [x] Contact groups CRUD
+- [x] CSV import (aliases, dedupe, validation report, optional update, group assignment)
+- [x] CSV export (respects filters, formula-injection safe)
+- [x] Contact history, unsubscribe/suppression management, bulk actions
+- [x] Templates CRUD, duplicate, Tiptap editor + HTML mode, variable picker
+- [x] Sandboxed preview (sample data), test send
+- [x] TemplateRenderer (whitelisted variables, escaping, header-injection safe)
+- [x] Mail settings (SMTP/Resend, encrypted credentials, test connection, test email)
+- [x] Tests
+
+## Phase 3 — Composition, sending, scheduling, history ✅
+
+- [x] Compose with recipients (contacts + groups), template prefill, attachments
+- [x] Drafts, send now, schedule, cancel schedule
+- [x] DispatchEmail action (row lock, dedupe, suppression) + SendRecipientEmail job (atomic claim, rate limited)
+- [x] emails:dispatch-scheduled command (every minute, also runs under `composer dev`)
+- [x] Sent history, email detail, recipient status, stored rendered content
+- [x] Tests (Mail fake, scheduling, duplicate prevention, crash/retry handling)
+
+## Phase 4 — Tracking, analytics, dashboard ✅
+
+- [x] Open pixel, click redirect (stored URLs only), unsubscribe (confirm page + RFC 8058 one-click)
+- [x] Resend webhooks (Svix verification, replay window, dedupe; delivered/bounced/complained/failed)
+- [x] Bounce/complaint → suppression via events/listener
+- [x] AnalyticsService (totals, uniques, rates, daily series, per-email report, recent activity)
+- [x] Dashboard + Analytics pages with chart (validated palette, table view) and date filters
+- [x] Recipient activity timeline
+- [x] Tests
+
+## Phase 5 — Hardening and documentation ✅
+
+- [x] Security review: no v-html/raw Blade, no Blade compilation of user content, static raw SQL only,
+      secrets hidden, CSRF exemptions limited to unsubscribe/webhooks, security headers middleware
+- [x] Rate limits: login, imports, test sends, tracking, webhooks, sending
+- [x] Query review: eager loading, `withCount` engagement scope, paginated lists, indexes
+- [x] Quality gate: Pest, Pint, Larastan level 7, vue-tsc, lint, production build
+- [x] HTTP smoke test of every page against seeded data (DemoSeeder) and an end-to-end send
+- [x] README (install, configure, develop, deploy notes)
+
+## Known limitations / possible next steps
+
+- Plain SMTP cannot confirm delivery or bounces; only Resend webhooks are supported.
+  Other providers (SES, Mailgun) would add a `WebhookHandler` strategy + a `MailProvider` case.
+- Tests run on SQLite; also run them against MySQL (Sail) before deploying.
+- Analytics days are grouped in UTC (the app timezone).
+- The UI has not yet been clicked through in a real browser (only HTTP-level smoke tests).

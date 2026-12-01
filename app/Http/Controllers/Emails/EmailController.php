@@ -1,0 +1,214 @@
+<?php
+
+namespace App\Http\Controllers\Emails;
+
+use App\Actions\Emails\DispatchEmail;
+use App\Actions\Emails\SaveEmail;
+use App\Enums\EmailIntent;
+use App\Enums\EmailStatus;
+use App\Enums\RecipientStatus;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Emails\EmailRequest;
+use App\Http\Resources\EmailResource;
+use App\Models\Contact;
+use App\Models\ContactGroup;
+use App\Models\Email;
+use App\Models\EmailRecipient;
+use App\Models\EmailTemplate;
+use App\Models\MailSetting;
+use App\Services\AnalyticsService;
+use App\Services\TemplateRenderer;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class EmailController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::enum(EmailStatus::class)],
+        ]);
+
+        $emails = Email::query()
+            ->withEngagementCounts()
+            ->when($filters['search'] ?? null, fn ($query, string $term) => $query->whereLike('subject', '%'.$term.'%'))
+            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        return Inertia::render('emails/Index', [
+            'emails' => EmailResource::collection($emails),
+            'filters' => ['search' => $filters['search'] ?? null, 'status' => $filters['status'] ?? null],
+            'statuses' => array_map(
+                fn (EmailStatus $status) => ['value' => $status->value, 'label' => $status->label()],
+                EmailStatus::cases(),
+            ),
+        ]);
+    }
+
+    public function create(Request $request): Response
+    {
+        $settings = MailSetting::current();
+        $template = $request->integer('template') > 0 ? EmailTemplate::query()->find($request->integer('template')) : null;
+
+        return $this->form(null, [
+            'email_template_id' => $template?->id,
+            'subject' => $template->subject ?? '',
+            'html_body' => $template->html_body ?? '',
+            'is_marketing' => true,
+            'track_opens' => $settings->track_opens,
+            'track_clicks' => $settings->track_clicks,
+            'scheduled_at' => null,
+            'contacts' => [],
+            'group_ids' => [],
+        ]);
+    }
+
+    public function store(EmailRequest $request, SaveEmail $save, DispatchEmail $dispatch): RedirectResponse
+    {
+        $email = $save->handle(null, $request->intent(), $request->toData());
+
+        return $this->afterSave($email, $request->intent(), $dispatch);
+    }
+
+    public function show(Request $request, Email $email, AnalyticsService $analytics): Response
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::enum(RecipientStatus::class)],
+        ]);
+
+        $recipients = $email->recipients()
+            ->when($filters['search'] ?? null, fn ($query, string $term) => $query->whereLike('email', '%'.$term.'%'))
+            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->orderBy('id')
+            ->paginate(25)
+            ->withQueryString()
+            ->through(fn (EmailRecipient $recipient) => [
+                'id' => $recipient->id,
+                'email' => $recipient->email,
+                'name' => $recipient->name,
+                'status' => $recipient->status,
+                'status_label' => $recipient->status->label(),
+                'opens_count' => $recipient->opens_count,
+                'clicks_count' => $recipient->clicks_count,
+                'sent_at' => $recipient->sent_at?->toIso8601String(),
+                'error' => $recipient->error,
+            ]);
+
+        $email->load(['attachments', 'template:id,name']);
+
+        return Inertia::render('emails/Show', [
+            'email' => EmailResource::make($email)->resolve(),
+            'templateName' => $email->template?->name,
+            'audience' => [
+                'contacts' => $email->contacts()->count(),
+                'groups' => $email->groups()->pluck('name'),
+            ],
+            'metrics' => $analytics->forEmail($email),
+            'statusCounts' => $email->recipients()
+                ->toBase()
+                ->selectRaw('status, COUNT(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status'),
+            'recipients' => $recipients,
+            'filters' => ['search' => $filters['search'] ?? null, 'status' => $filters['status'] ?? null],
+            'recipientStatuses' => array_map(
+                fn (RecipientStatus $status) => ['value' => $status->value, 'label' => $status->label()],
+                RecipientStatus::cases(),
+            ),
+        ]);
+    }
+
+    public function edit(Email $email): Response|RedirectResponse
+    {
+        if (! $email->status->isEditable()) {
+            return to_route('emails.show', $email);
+        }
+
+        $email->load(['contacts:id,email,first_name,last_name,unsubscribed_at,suppressed_at', 'attachments']);
+
+        return $this->form($email, [
+            'email_template_id' => $email->email_template_id,
+            'subject' => $email->subject,
+            'html_body' => $email->html_body,
+            'is_marketing' => $email->is_marketing,
+            'track_opens' => $email->track_opens,
+            'track_clicks' => $email->track_clicks,
+            'scheduled_at' => $email->scheduled_at?->toIso8601String(),
+            'contacts' => $email->contacts->map(fn (Contact $contact) => [
+                'id' => $contact->id,
+                'email' => $contact->email,
+                'full_name' => $contact->full_name,
+                'can_receive' => $contact->canReceiveEmail(),
+            ])->values(),
+            'group_ids' => $email->groups()->pluck('contact_groups.id'),
+        ]);
+    }
+
+    public function update(EmailRequest $request, Email $email, SaveEmail $save, DispatchEmail $dispatch): RedirectResponse
+    {
+        $email = $save->handle($email, $request->intent(), $request->toData());
+
+        return $this->afterSave($email, $request->intent(), $dispatch);
+    }
+
+    public function destroy(Email $email): RedirectResponse
+    {
+        if ($email->status === EmailStatus::Sending) {
+            $this->toast('This email is still sending and cannot be deleted yet.', 'error');
+
+            return back();
+        }
+
+        $email->delete();
+
+        $this->toast('Email deleted.');
+
+        return to_route('emails.index');
+    }
+
+    private function afterSave(Email $email, EmailIntent $intent, DispatchEmail $dispatch): RedirectResponse
+    {
+        if ($intent === EmailIntent::Send) {
+            $dispatch->handle($email);
+            $this->toast('Email queued for sending.');
+
+            return to_route('emails.show', $email);
+        }
+
+        if ($intent === EmailIntent::Schedule) {
+            $this->toast('Email scheduled.');
+
+            return to_route('emails.show', $email);
+        }
+
+        $this->toast('Draft saved.');
+
+        return to_route('emails.edit', $email);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function form(?Email $email, array $values): Response
+    {
+        return Inertia::render('emails/Compose', [
+            'email' => $email ? EmailResource::make($email)->resolve() : null,
+            'values' => $values,
+            'templates' => EmailTemplate::query()->orderBy('name')->get(['id', 'name', 'subject', 'html_body']),
+            'groups' => ContactGroup::query()->withCount('contacts')->orderBy('name')->get(['id', 'name']),
+            'variables' => TemplateRenderer::VARIABLES,
+            'attachmentRules' => [
+                'extensions' => EmailRequest::ATTACHMENT_EXTENSIONS,
+                'maxFileKb' => EmailRequest::MAX_ATTACHMENT_KB,
+                'maxTotalBytes' => EmailRequest::MAX_TOTAL_ATTACHMENT_BYTES,
+            ],
+        ]);
+    }
+}
