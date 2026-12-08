@@ -65,6 +65,10 @@ Status legend: `[x]` done · `[ ]` pending
   plain list. Now uses the same `groupOptions()` array as create/edit; regression test added.
   Lesson: HTTP smoke tests don't catch prop-shape mismatches — non-paginated lists must be
   plain arrays, and new pages should be opened in a real browser.
+- 2026-12-09 — Every confirmation dialog resolved as "cancelled" (Send now did nothing):
+  reka's `AlertDialogAction` closes the dialog before its click handler runs, so
+  `update:open` → `settle(false)` won the race. The confirm button is now a plain `Button`.
+  Found by driving Compose → Send now in headless Chrome; sends had only been tested via tinker.
 
 ## Known limitations / possible next steps
 

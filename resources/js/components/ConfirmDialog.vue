@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
     AlertDialog,
-    AlertDialogAction,
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
@@ -9,11 +8,12 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/composables/useConfirm';
 
 const { state, settle } = useConfirm();
 
+// Escape, an outside click or Cancel close the dialog: treat as "no".
 function onOpenChange(open: boolean): void {
     if (!open) {
         settle(false);
@@ -31,19 +31,19 @@ function onOpenChange(open: boolean): void {
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-                <AlertDialogCancel @click="settle(false)">
-                    Cancel
-                </AlertDialogCancel>
-                <AlertDialogAction
-                    :class="
-                        state.destructive
-                            ? buttonVariants({ variant: 'destructive' })
-                            : undefined
-                    "
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <!--
+                    A plain Button, not AlertDialogAction: the action closes the
+                    dialog first (firing update:open -> settle(false)), which
+                    resolved every confirmation as cancelled.
+                -->
+                <Button
+                    type="button"
+                    :variant="state.destructive ? 'destructive' : 'default'"
                     @click="settle(true)"
                 >
                     {{ state.confirmText ?? 'Confirm' }}
-                </AlertDialogAction>
+                </Button>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
