@@ -58,6 +58,14 @@ Status legend: `[x]` done · `[ ]` pending
 - [x] HTTP smoke test of every page against seeded data (DemoSeeder) and an end-to-end send
 - [x] README (install, configure, develop, deploy notes)
 
+## Fixes
+
+- 2026-12-01 — Contacts index crashed in the browser (`props.groups.map is not a function`):
+  the group filter options were sent as a resource collection (`{ data: [...] }`) instead of a
+  plain list. Now uses the same `groupOptions()` array as create/edit; regression test added.
+  Lesson: HTTP smoke tests don't catch prop-shape mismatches — non-paginated lists must be
+  plain arrays, and new pages should be opened in a real browser.
+
 ## Known limitations / possible next steps
 
 - Plain SMTP cannot confirm delivery or bounces; only Resend webhooks are supported.

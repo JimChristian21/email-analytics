@@ -36,6 +36,17 @@ test('contacts can be listed, searched and filtered', function () {
         ->assertInertia(fn (Assert $page) => $page->has('contacts.data', 1));
 });
 
+test('contacts index passes group filter options as a plain list', function () {
+    ContactGroup::factory()->create(['name' => 'Beta']);
+    ContactGroup::factory()->create(['name' => 'Alpha']);
+
+    $this->get(route('contacts.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('groups', 2)
+            ->where('groups.0.name', 'Alpha')
+            ->missing('groups.data'));
+});
+
 test('a contact can be created with groups and its email is normalised', function () {
     $group = ContactGroup::factory()->create();
 

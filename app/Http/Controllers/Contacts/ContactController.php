@@ -6,7 +6,6 @@ use App\Enums\ContactStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Contacts\ContactIndexRequest;
 use App\Http\Requests\Contacts\ContactRequest;
-use App\Http\Resources\ContactGroupResource;
 use App\Http\Resources\ContactResource;
 use App\Models\Contact;
 use App\Models\ContactGroup;
@@ -33,7 +32,7 @@ class ContactController extends Controller
 
         return Inertia::render('contacts/Index', [
             'contacts' => ContactResource::collection($contacts),
-            'groups' => ContactGroupResource::collection(ContactGroup::query()->orderBy('name')->get(['id', 'name'])),
+            'groups' => $this->groupOptions(),
             'filters' => $filters,
             'statuses' => $this->statusOptions(),
         ]);
