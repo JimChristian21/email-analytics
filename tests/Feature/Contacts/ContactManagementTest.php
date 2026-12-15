@@ -140,3 +140,18 @@ test('contact search returns lightweight results for the recipient picker', func
         ->assertJsonCount(2)
         ->assertJsonFragment(['email' => 'blocked-match@example.com', 'can_receive' => false]);
 });
+
+test('the show and edit pages receive the contact\'s groups as a plain list', function () {
+    $group = ContactGroup::factory()->create(['name' => 'Customers']);
+    $contact = Contact::factory()->create();
+    $contact->groups()->attach($group);
+
+    foreach (['contacts.show', 'contacts.edit'] as $route) {
+        // The edit form calls contact.groups.map(): a { data: [...] } wrapper crashes it.
+        $this->get(route($route, $contact))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('contact.groups', 1)
+                ->where('contact.groups.0.id', $group->id)
+                ->where('contact.groups.0.name', 'Customers'));
+    }
+});

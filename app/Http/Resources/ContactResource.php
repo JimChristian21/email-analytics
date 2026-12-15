@@ -27,7 +27,9 @@ class ContactResource extends JsonResource
             'unsubscribed_at' => $this->unsubscribed_at?->toIso8601String(),
             'suppressed_at' => $this->suppressed_at?->toIso8601String(),
             'suppression_reason' => $this->suppression_reason?->label(),
-            'groups' => ContactGroupResource::collection($this->whenLoaded('groups')),
+            // Resolved to a plain list: a nested resource collection would reach
+            // pages rendered with ->resolve() wrapped as { data: [...] }.
+            'groups' => $this->whenLoaded('groups', fn () => ContactGroupResource::collection($this->groups)->resolve()),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

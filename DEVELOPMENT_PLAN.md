@@ -69,6 +69,10 @@ Status legend: `[x]` done · `[ ]` pending
   reka's `AlertDialogAction` closes the dialog before its click handler runs, so
   `update:open` → `settle(false)` won the race. The confirm button is now a plain `Button`.
   Found by driving Compose → Send now in headless Chrome; sends had only been tested via tinker.
+- 2026-12-15 — Contact edit page was blank (`contact.groups.map is not a function`) and the contact
+  page showed groups wrongly: `ContactResource` nested `ContactGroupResource::collection()`, which pages
+  rendered with `->resolve()` received as `{ data: [...] }`. Groups are now resolved to a plain list;
+  regression test added. Found by opening the edit page in a real browser.
 
 ## Changes
 
@@ -78,6 +82,9 @@ Status legend: `[x]` done · `[ ]` pending
   event with `email_attachment_id`, so downloads count towards clicks and click rate. Links are
   always included; recording follows the email's "Track clicks" setting. The stored copy only
   names the files. The recipient timeline shows these events as "Downloaded".
+- 2026-12-15 — Contact import can create a new group ("+ Create a new group…") and add every imported
+  contact to it. The group is created inside the import transaction, so a rejected file leaves no
+  empty group; names must be unique and can't be combined with an existing group.
 
 ## Known limitations / possible next steps
 

@@ -18,6 +18,7 @@ class ContactImportController extends Controller
             (string) $request->file('file')?->getRealPath(),
             $group,
             $request->boolean('update_existing'),
+            $request->filled('new_group_name') ? $request->string('new_group_name')->toString() : null,
         );
 
         $this->toast($result->summary());

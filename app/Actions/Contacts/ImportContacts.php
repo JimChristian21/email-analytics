@@ -30,12 +30,24 @@ class ImportContacts
         'organization' => 'company', 'organisation' => 'company', 'company_name' => 'company',
     ];
 
-    public function handle(string $path, ?ContactGroup $group = null, bool $updateExisting = false): ContactImportResult
-    {
+    /**
+     * $newGroupName creates a group in the same transaction, so a rejected
+     * or failed import never leaves an empty group behind.
+     */
+    public function handle(
+        string $path,
+        ?ContactGroup $group = null,
+        bool $updateExisting = false,
+        ?string $newGroupName = null,
+    ): ContactImportResult {
         [$rows, $invalid, $duplicates] = $this->parse($path);
 
-        return DB::transaction(function () use ($rows, $group, $updateExisting, $invalid, $duplicates): ContactImportResult {
+        return DB::transaction(function () use ($rows, $group, $updateExisting, $newGroupName, $invalid, $duplicates): ContactImportResult {
             $created = $updated = $skipped = 0;
+
+            if ($group === null && filled($newGroupName)) {
+                $group = ContactGroup::query()->create(['name' => $newGroupName]);
+            }
 
             foreach ($rows->chunk(500) as $chunk) {
                 /** @var Collection<string, Contact> $existing */
@@ -62,7 +74,7 @@ class ImportContacts
                 }
             }
 
-            return new ContactImportResult($created, $updated, $skipped, $invalid, $duplicates);
+            return new ContactImportResult($created, $updated, $skipped, $invalid, $duplicates, $group?->name);
         });
     }
 

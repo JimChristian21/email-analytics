@@ -69,3 +69,42 @@ test('contacts are exported as CSV with formula injection neutralised', function
         ->toContain("'=HYPERLINK")
         ->toContain("'+cmd");
 });
+
+test('an import can create a new group and add every imported contact to it', function () {
+    Contact::factory()->create(['email' => 'existing@example.com']);
+
+    $this->post(route('contacts.import'), [
+        'file' => csvUpload("email\nexisting@example.com\nnew@example.com\n"),
+        'new_group_name' => '  Trade show leads ',
+    ])->assertSessionHasNoErrors()->assertRedirect(route('contacts.index'));
+
+    $group = ContactGroup::query()->sole();
+    expect($group->name)->toBe('Trade show leads')
+        ->and($group->contacts()->pluck('email')->sort()->values()->all())->toBe(['existing@example.com', 'new@example.com']);
+});
+
+test('a new group name must be unique and cannot be combined with an existing group', function () {
+    $group = ContactGroup::factory()->create(['name' => 'Customers']);
+
+    $this->post(route('contacts.import'), [
+        'file' => csvUpload("email\na@example.com\n"),
+        'new_group_name' => 'Customers',
+    ])->assertSessionHasErrors('new_group_name');
+
+    $this->post(route('contacts.import'), [
+        'file' => csvUpload("email\na@example.com\n"),
+        'group_id' => $group->id,
+        'new_group_name' => 'Another',
+    ])->assertSessionHasErrors('group_id');
+
+    expect(ContactGroup::count())->toBe(1)->and(Contact::count())->toBe(0);
+});
+
+test('a rejected file does not leave an empty new group behind', function () {
+    $this->post(route('contacts.import'), [
+        'file' => csvUpload("name\nAnn\n"),
+        'new_group_name' => 'Leads',
+    ])->assertSessionHasErrors('file');
+
+    expect(ContactGroup::count())->toBe(0);
+});
