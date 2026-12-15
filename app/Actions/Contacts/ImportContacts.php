@@ -10,10 +10,14 @@ use Illuminate\Validation\ValidationException;
 use SplFileObject;
 
 /**
- * @phpstan-type ContactRow array{email: string, first_name: string|null, last_name: string|null, company: string|null}
+ * @phpstan-type ContactRow array{email: string, first_name: string|null, last_name: string|null, company: string|null, groups: list<string>}
  *
  * Imports contacts from a CSV file with a header row. Recognised columns:
- * email (required), first_name, last_name, company.
+ * email (required), first_name, last_name, company, groups.
+ *
+ * "groups" holds one or more group names separated by ";" (the format the
+ * export writes). Missing groups are created; membership is only ever
+ * added, never removed.
  */
 class ImportContacts
 {
@@ -23,11 +27,16 @@ class ImportContacts
 
     private const array LIMITS = ['first_name' => 100, 'last_name' => 100, 'company' => 150];
 
+    /** Matches ContactGroupRequest's name rule. */
+    private const int GROUP_NAME_MAX = 100;
+
     private const array ALIASES = [
         'e-mail' => 'email', 'email_address' => 'email', 'e-mail_address' => 'email',
         'firstname' => 'first_name', 'first' => 'first_name', 'given_name' => 'first_name',
         'lastname' => 'last_name', 'last' => 'last_name', 'surname' => 'last_name', 'family_name' => 'last_name',
         'organization' => 'company', 'organisation' => 'company', 'company_name' => 'company',
+        'group' => 'groups', 'group_name' => 'groups', 'group_names' => 'groups',
+        'contact_group' => 'groups', 'contact_groups' => 'groups', 'list' => 'groups', 'lists' => 'groups',
     ];
 
     /**
@@ -49,13 +58,22 @@ class ImportContacts
                 $group = ContactGroup::query()->create(['name' => $newGroupName]);
             }
 
+            [$fileGroups, $groupsCreated] = $this->resolveFileGroups($rows);
+
             foreach ($rows->chunk(500) as $chunk) {
                 /** @var Collection<string, Contact> $existing */
                 $existing = Contact::query()->whereIn('email', $chunk->keys())->get()->keyBy('email');
                 $now = now();
 
                 $new = $chunk->reject(fn (array $row, string $email) => $existing->has($email))
-                    ->map(fn (array $row) => [...$row, 'created_at' => $now, 'updated_at' => $now])
+                    ->map(fn (array $row) => [
+                        'email' => $row['email'],
+                        'first_name' => $row['first_name'],
+                        'last_name' => $row['last_name'],
+                        'company' => $row['company'],
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ])
                     ->values();
 
                 if ($new->isNotEmpty()) {
@@ -69,12 +87,10 @@ class ImportContacts
                     $skipped += $chunk->count() - $new->count();
                 }
 
-                if ($group !== null) {
-                    $this->attachToGroup($group, $chunk->keys()->all());
-                }
+                $this->attachToGroups($chunk, $group, $fileGroups);
             }
 
-            return new ContactImportResult($created, $updated, $skipped, $invalid, $duplicates, $group?->name);
+            return new ContactImportResult($created, $updated, $skipped, $invalid, $duplicates, $group?->name, $groupsCreated);
         });
     }
 
@@ -153,8 +169,15 @@ class ImportContacts
     private function mapRow(array $header, array $line): ?array
     {
         $values = [];
+        $groups = [];
 
         foreach ($header as $index => $column) {
+            if ($column === 'groups') {
+                $groups = [...$groups, ...$this->splitGroups((string) ($line[$index] ?? ''))];
+
+                continue;
+            }
+
             if (in_array($column, self::COLUMNS, true)) {
                 $value = trim($line[$index] ?? '');
                 $values[$column] = $value === '' ? null : mb_substr($value, 0, self::LIMITS[$column] ?? 255);
@@ -167,12 +190,82 @@ class ImportContacts
             return null;
         }
 
+        foreach ($groups as $name) {
+            if (mb_strlen($name) > self::GROUP_NAME_MAX) {
+                return null;
+            }
+        }
+
         return [
             'email' => $email,
             'first_name' => $values['first_name'] ?? null,
             'last_name' => $values['last_name'] ?? null,
             'company' => $values['company'] ?? null,
+            'groups' => array_values(array_unique($groups)),
         ];
+    }
+
+    /**
+     * Splits "Customers; VIP" into names, ignoring blanks and repeats
+     * (case-insensitive). Undoes the export's formula guard ("'=Leads").
+     *
+     * @return list<string>
+     */
+    private function splitGroups(string $cell): array
+    {
+        $names = [];
+
+        foreach (preg_split('/[;|]/', $cell) ?: [] as $name) {
+            $name = trim((string) preg_replace('/\s+/u', ' ', $name));
+
+            if (preg_match("/^'[=+\-@]/", $name) === 1) {
+                $name = substr($name, 1);
+            }
+
+            if ($name !== '') {
+                $names[mb_strtolower($name)] ??= $name;
+            }
+        }
+
+        return array_values($names);
+    }
+
+    /**
+     * Finds or creates every group named in the file. Names match existing
+     * groups case-insensitively, so "customers" joins "Customers".
+     *
+     * @param  Collection<string, ContactRow>  $rows
+     * @return array{0: array<string, int>, 1: int} group id by lower-cased name, number created
+     */
+    private function resolveFileGroups(Collection $rows): array
+    {
+        /** @var array<string, string> $wanted */
+        $wanted = [];
+
+        foreach ($rows as $row) {
+            foreach ($row['groups'] as $name) {
+                $wanted[mb_strtolower($name)] ??= $name;
+            }
+        }
+
+        if ($wanted === []) {
+            return [[], 0];
+        }
+
+        $ids = ContactGroup::query()->get(['id', 'name'])
+            ->mapWithKeys(fn (ContactGroup $group) => [mb_strtolower($group->name) => $group->id])
+            ->all();
+
+        $created = 0;
+
+        foreach ($wanted as $key => $name) {
+            if (! isset($ids[$key])) {
+                $ids[$key] = ContactGroup::query()->create(['name' => $name])->id;
+                $created++;
+            }
+        }
+
+        return [array_intersect_key($ids, $wanted), $created];
     }
 
     /**
@@ -203,14 +296,41 @@ class ImportContacts
     }
 
     /**
-     * @param  array<int, string>  $emails
+     * Adds each contact in the chunk to the group chosen in the dialog and
+     * to the groups named on its own row. Existing memberships are kept.
+     *
+     * @param  Collection<string, ContactRow>  $chunk
+     * @param  array<string, int>  $fileGroups
      */
-    private function attachToGroup(ContactGroup $group, array $emails): void
+    private function attachToGroups(Collection $chunk, ?ContactGroup $group, array $fileGroups): void
     {
-        $ids = Contact::query()->whereIn('email', $emails)->pluck('id');
+        if ($group === null && $fileGroups === []) {
+            return;
+        }
 
-        DB::table('contact_contact_group')->insertOrIgnore(
-            $ids->map(fn (int $id) => ['contact_id' => $id, 'contact_group_id' => $group->id])->all(),
-        );
+        $ids = Contact::query()->whereIn('email', $chunk->keys())->pluck('id', 'email');
+        $pivot = [];
+
+        foreach ($chunk as $email => $row) {
+            $contactId = $ids[$email] ?? null;
+
+            if ($contactId === null) {
+                continue;
+            }
+
+            $groupIds = array_map(fn (string $name): int => $fileGroups[mb_strtolower($name)], $row['groups']);
+
+            if ($group !== null) {
+                $groupIds[] = $group->id;
+            }
+
+            foreach (array_unique($groupIds) as $groupId) {
+                $pivot[] = ['contact_id' => $contactId, 'contact_group_id' => $groupId];
+            }
+        }
+
+        if ($pivot !== []) {
+            DB::table('contact_contact_group')->insertOrIgnore($pivot);
+        }
     }
 }

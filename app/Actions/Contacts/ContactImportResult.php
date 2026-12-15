@@ -11,6 +11,7 @@ final readonly class ContactImportResult
         public int $invalid = 0,
         public int $duplicates = 0,
         public ?string $groupName = null,
+        public int $groupsCreated = 0,
     ) {}
 
     public function summary(): string
@@ -20,6 +21,14 @@ final readonly class ContactImportResult
             $this->created, $this->updated, $this->skippedExisting, $this->invalid, $this->duplicates,
         );
 
-        return $this->groupName === null ? $summary : $summary.' Added to group "'.$this->groupName.'".';
+        if ($this->groupName !== null) {
+            $summary .= ' Added to group "'.$this->groupName.'".';
+        }
+
+        if ($this->groupsCreated > 0) {
+            $summary .= ' '.$this->groupsCreated.' new '.($this->groupsCreated === 1 ? 'group' : 'groups').' created from the file.';
+        }
+
+        return $summary;
     }
 }

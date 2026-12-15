@@ -85,7 +85,9 @@ function submit(): void {
                     <DialogDescription>
                         Upload a CSV with a header row. Supported columns:
                         <code>email</code> (required), <code>first_name</code>,
-                        <code>last_name</code>, <code>company</code>.
+                        <code>last_name</code>, <code>company</code>,
+                        <code>groups</code>. Separate several groups with
+                        <code>;</code> — missing groups are created.
                     </DialogDescription>
                 </DialogHeader>
 

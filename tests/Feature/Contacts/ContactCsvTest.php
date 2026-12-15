@@ -108,3 +108,60 @@ test('a rejected file does not leave an empty new group behind', function () {
 
     expect(ContactGroup::count())->toBe(0);
 });
+
+test('a groups column adds each contact to its own groups, creating missing ones', function () {
+    $customers = ContactGroup::factory()->create(['name' => 'Customers']);
+    $existing = Contact::factory()->create(['email' => 'existing@example.com']);
+    $existing->groups()->attach($customers);
+
+    $csv = "email,first_name,Group\n"
+        ."ann@example.com,Ann,customers; VIP\n"           // matches "Customers" case-insensitively
+        ."bob@example.com,Bob,Trade show leads\n"
+        ."cid@example.com,Cid,\n"                          // no group
+        ."existing@example.com,,VIP | Customers\n";       // existing contact: groups are added, kept
+
+    $this->post(route('contacts.import'), ['file' => csvUpload($csv)])
+        ->assertSessionHasNoErrors();
+
+    $groupsOf = fn (string $email) => Contact::where('email', $email)->sole()->groups()->pluck('name')->sort()->values()->all();
+
+    expect(ContactGroup::pluck('name')->sort()->values()->all())->toBe(['Customers', 'Trade show leads', 'VIP'])
+        ->and($groupsOf('ann@example.com'))->toBe(['Customers', 'VIP'])
+        ->and($groupsOf('bob@example.com'))->toBe(['Trade show leads'])
+        ->and($groupsOf('cid@example.com'))->toBe([])
+        ->and($groupsOf('existing@example.com'))->toBe(['Customers', 'VIP']);
+});
+
+test('file groups and the group chosen in the dialog are combined', function () {
+    $this->post(route('contacts.import'), [
+        'file' => csvUpload("email,groups\nann@example.com,VIP\nbob@example.com,\n"),
+        'new_group_name' => 'Expo 2026',
+    ])->assertSessionHasNoErrors();
+
+    expect(Contact::where('email', 'ann@example.com')->sole()->groups()->pluck('name')->sort()->values()->all())->toBe(['Expo 2026', 'VIP'])
+        ->and(Contact::where('email', 'bob@example.com')->sole()->groups()->pluck('name')->all())->toBe(['Expo 2026']);
+});
+
+test('an exported file can be re-imported with its groups', function () {
+    $group = ContactGroup::factory()->create(['name' => '=Leads']);
+    $contact = Contact::factory()->create(['email' => 'ann@example.com']);
+    $contact->groups()->attach([$group->id, ContactGroup::factory()->create(['name' => 'VIP'])->id]);
+
+    $csv = $this->get(route('contacts.export'))->streamedContent();
+    expect($csv)->toContain("'=Leads; VIP");
+
+    Contact::query()->delete();
+    $this->post(route('contacts.import'), ['file' => csvUpload($csv)])->assertSessionHasNoErrors();
+
+    expect(ContactGroup::count())->toBe(2)
+        ->and(Contact::where('email', 'ann@example.com')->sole()->groups()->pluck('name')->sort()->values()->all())->toBe(['=Leads', 'VIP']);
+});
+
+test('a row with an over-long group name is skipped as invalid', function () {
+    $this->post(route('contacts.import'), [
+        'file' => csvUpload("email,groups\nann@example.com,".str_repeat('x', 101)."\nbob@example.com,Fine\n"),
+    ])->assertSessionHasNoErrors();
+
+    expect(Contact::pluck('email')->all())->toBe(['bob@example.com'])
+        ->and(ContactGroup::pluck('name')->all())->toBe(['Fine']);
+});

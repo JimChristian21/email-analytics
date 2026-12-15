@@ -85,6 +85,10 @@ Status legend: `[x]` done · `[ ]` pending
 - 2026-12-15 — Contact import can create a new group ("+ Create a new group…") and add every imported
   contact to it. The group is created inside the import transaction, so a rejected file leaves no
   empty group; names must be unique and can't be combined with an existing group.
+- 2026-12-15 — Contact import reads a `groups` column (aliases: group, group_name, list, …): one or more
+  names separated by `;` (the export's format, so export → edit → re-import works). Names match
+  existing groups case-insensitively; missing groups are created in the import transaction.
+  Membership is only added, never removed, and combines with the group chosen in the dialog.
 
 ## Known limitations / possible next steps
 
