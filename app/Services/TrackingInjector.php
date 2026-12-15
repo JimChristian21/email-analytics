@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Document;
 use App\Models\EmailLink;
 use App\Models\EmailRecipient;
 use Illuminate\Support\Str;
@@ -76,7 +77,30 @@ class TrackingInjector
     {
         return EmailLink::query()->createOrFirst(
             ['email_id' => $emailId, 'url_hash' => hash('sha256', $url)],
-            ['url' => $url, 'token' => Str::random(40)],
+            ['url' => $url, 'token' => Str::random(40), 'document_id' => $this->documentId($url)],
         );
+    }
+
+    /**
+     * Links to an uploaded document (documents.view) are tagged with it, so
+     * clicks show up as views of that document.
+     */
+    private function documentId(string $url): ?int
+    {
+        $prefix = url('/f').'/';
+
+        if (! str_starts_with($url, $prefix)) {
+            return null;
+        }
+
+        $token = strtok(substr($url, strlen($prefix)), '/?#');
+
+        if ($token === false) {
+            return null;
+        }
+
+        $id = Document::query()->where('token', $token)->value('id');
+
+        return is_int($id) ? $id : null;
     }
 }

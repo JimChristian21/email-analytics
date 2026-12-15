@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -13,13 +14,14 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $email_id
+ * @property int|null $document_id
  * @property string $url
  * @property string $url_hash
  * @property string $token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['email_id', 'url', 'url_hash', 'token'])]
+#[Fillable(['email_id', 'document_id', 'url', 'url_hash', 'token'])]
 class EmailLink extends Model
 {
     /**
@@ -28,5 +30,23 @@ class EmailLink extends Model
     public function email(): BelongsTo
     {
         return $this->belongsTo(Email::class);
+    }
+
+    /**
+     * The uploaded document this link opens, if any.
+     *
+     * @return BelongsTo<Document, $this>
+     */
+    public function document(): BelongsTo
+    {
+        return $this->belongsTo(Document::class);
+    }
+
+    /**
+     * @return HasMany<EmailEvent, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(EmailEvent::class);
     }
 }

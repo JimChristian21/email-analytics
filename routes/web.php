@@ -9,6 +9,8 @@ use App\Http\Controllers\Contacts\ContactImportController;
 use App\Http\Controllers\Contacts\ContactSearchController;
 use App\Http\Controllers\Contacts\ContactSubscriptionController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Documents\DocumentController;
+use App\Http\Controllers\Documents\DocumentViewController;
 use App\Http\Controllers\Emails\CancelScheduledEmailController;
 use App\Http\Controllers\Emails\EmailAttachmentController;
 use App\Http\Controllers\Emails\EmailController;
@@ -32,6 +34,7 @@ Route::middleware('throttle:tracking')->group(function () {
     Route::get('t/o/{token}', [TrackingController::class, 'open'])->name('tracking.open');
     Route::get('t/c/{token}/{link}', [TrackingController::class, 'click'])->name('tracking.click');
     Route::get('t/d/{token}/{attachment}', [TrackingController::class, 'download'])->whereNumber('attachment')->name('tracking.download');
+    Route::get('f/{token}', DocumentViewController::class)->where('token', '[A-Za-z0-9]{40}')->name('documents.view');
     Route::get('unsubscribe/{token}', [UnsubscribeController::class, 'show'])->name('unsubscribe.show');
     Route::post('unsubscribe/{token}', [UnsubscribeController::class, 'store'])->name('unsubscribe.store');
 });
@@ -61,6 +64,9 @@ Route::middleware('auth')->group(function () {
     Route::get('templates/{template}/preview', TemplatePreviewController::class)->name('templates.preview');
     Route::post('templates/{template}/test', SendTemplateTestController::class)->middleware('throttle:10,1')->name('templates.test');
     Route::resource('templates', EmailTemplateController::class)->except('show');
+
+    // Documents
+    Route::resource('documents', DocumentController::class)->only(['index', 'store', 'update', 'destroy']);
 
     // Emails
     Route::post('emails/{email}/cancel', CancelScheduledEmailController::class)->name('emails.cancel');

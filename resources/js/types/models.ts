@@ -43,6 +43,18 @@ export type SimplePaginated<T> = {
 
 export type ContactStatus = 'subscribed' | 'unsubscribed' | 'suppressed';
 
+export type Document = {
+    id: number;
+    name: string;
+    original_name: string;
+    size: number;
+    url: string;
+    created_at: string | null;
+    emails_count?: number;
+    views_count?: number;
+    viewers_count?: number;
+};
+
 export type ContactGroup = {
     id: number;
     name: string;

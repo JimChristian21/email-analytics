@@ -93,12 +93,21 @@ Status legend: `[x]` done · `[ ]` pending
   `AnalyticsService::attachmentDownloads`) when the email was sent with click tracking on. The
   recipients table splits "Clicks" into "Link clicks" and "Downloads" (`clicks_count` still
   includes downloads, so overall click metrics are unchanged).
+- 2026-12-16 — Documents library (sidebar → Documents): upload a PDF once (≤ 25 MB), copy its link
+  (or an HTML `<a>` for the HTML editor) into any template or email. The public link `f/{token}`
+  opens the PDF inline. In sent emails the link becomes a tracked click tagged with the document,
+  so views appear per document (Documents page: emails, views, recipients), on the email page
+  ("Linked documents"), and on the recipient timeline ("Viewed document"). The recipients table's
+  "Downloads" column became "Files opened" (attachment downloads + document views). Renaming keeps
+  the link; deleting removes the file (sent links then 404) but keeps the click history.
 
 ## Known limitations / possible next steps
 
 - Attachment download links stop working if the email is deleted or `APP_URL` changes
   (e.g. an ngrok tunnel); use a stable public domain before sending real campaigns.
 - Link scanners that prefetch links can record clicks and downloads that no person made.
+- Document views are clicks on the tracked link: opening the public link directly (forwarded link,
+  bookmark) is not counted, and we can't see pages read or time spent inside the PDF.
 
 - Plain SMTP cannot confirm delivery or bounces; only Resend webhooks are supported.
   Other providers (SES, Mailgun) would add a `WebhookHandler` strategy + a `MailProvider` case.

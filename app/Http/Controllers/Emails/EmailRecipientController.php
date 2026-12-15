@@ -14,17 +14,22 @@ class EmailRecipientController extends Controller
     public function show(Email $email, EmailRecipient $recipient): Response
     {
         $events = $recipient->events()
-            ->with(['link:id,url', 'attachment:id,original_name'])
+            ->with(['link:id,url,document_id', 'link.document:id,name', 'attachment:id,original_name'])
             ->orderBy('occurred_at')
             ->orderBy('id')
             ->get()
             ->map(fn (EmailEvent $event) => [
                 'id' => $event->id,
                 'type' => $event->type,
-                'label' => $event->email_attachment_id !== null ? 'Downloaded' : $event->type->label(),
+                'label' => match (true) {
+                    $event->email_attachment_id !== null => 'Downloaded',
+                    $event->link?->document_id !== null => 'Viewed document',
+                    default => $event->type->label(),
+                },
                 'occurred_at' => $event->occurred_at->toIso8601String(),
-                'url' => $event->link?->url,
-                'attachment' => $event->attachment?->original_name,
+                'url' => $event->link?->document_id === null ? $event->link?->url : null,
+                // The downloaded attachment or the viewed document.
+                'file' => $event->attachment->original_name ?? $event->link?->document?->name,
                 'user_agent' => $event->user_agent,
                 'provider' => $event->provider,
                 'details' => $event->metadata,

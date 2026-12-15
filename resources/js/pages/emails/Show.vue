@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { CalendarX, Paperclip, Pencil, Trash2, Users } from '@lucide/vue';
+import {
+    CalendarX,
+    FileText,
+    Paperclip,
+    Pencil,
+    Trash2,
+    Users,
+} from '@lucide/vue';
 import { computed } from 'vue';
 import MetricsGrid from '@/components/analytics/MetricsGrid.vue';
 import DataPagination from '@/components/DataPagination.vue';
@@ -43,7 +50,7 @@ type RecipientRow = {
     opens_count: number;
     clicks_count: number;
     link_clicks_count: number;
-    downloads_count: number;
+    files_count: number;
     sent_at: string | null;
     error: string | null;
 };
@@ -59,6 +66,7 @@ const props = defineProps<{
         number,
         { downloads: number; recipients: number }
     >;
+    documentViews: { name: string; views: number; recipients: number }[];
     filters: { search: string | null; status: string | null };
     recipientStatuses: Option[];
 }>();
@@ -79,6 +87,17 @@ const editable = computed(() =>
 const dispatched = computed(() =>
     ['sending', 'sent'].includes(props.email.status),
 );
+
+function viewSummary(stats: { views: number; recipients: number }): string {
+    if (stats.views === 0) {
+        return 'Not opened yet';
+    }
+
+    const views = `${formatNumber(stats.views)} view${stats.views === 1 ? '' : 's'}`;
+    const recipients = `${formatNumber(stats.recipients)} recipient${stats.recipients === 1 ? '' : 's'}`;
+
+    return `${views} · ${recipients}`;
+}
 
 function downloadSummary(attachmentId: number): string {
     const stats = props.attachmentDownloads[attachmentId];
@@ -236,6 +255,28 @@ async function cancelSchedule(): Promise<void> {
                 </ul>
             </CardContent>
         </Card>
+        <Card v-if="documentViews.length">
+            <CardHeader>
+                <CardTitle>Linked documents</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <ul class="space-y-1 text-sm">
+                    <li
+                        v-for="doc in documentViews"
+                        :key="doc.name"
+                        class="flex items-center gap-2"
+                    >
+                        <FileText class="size-4" aria-hidden="true" />
+                        <span>{{ doc.name }}</span>
+                        <span
+                            class="ml-auto text-muted-foreground tabular-nums"
+                        >
+                            {{ viewSummary(doc) }}
+                        </span>
+                    </li>
+                </ul>
+            </CardContent>
+        </Card>
     </div>
 
     <section
@@ -275,7 +316,7 @@ async function cancelSchedule(): Promise<void> {
                         <TableHead>Status</TableHead>
                         <TableHead class="text-right">Opens</TableHead>
                         <TableHead class="text-right">Link clicks</TableHead>
-                        <TableHead class="text-right">Downloads</TableHead>
+                        <TableHead class="text-right">Files opened</TableHead>
                         <TableHead class="hidden md:table-cell">Sent</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -316,7 +357,7 @@ async function cancelSchedule(): Promise<void> {
                             recipient.link_clicks_count
                         }}</TableCell>
                         <TableCell class="text-right tabular-nums">{{
-                            recipient.downloads_count
+                            recipient.files_count
                         }}</TableCell>
                         <TableCell class="hidden md:table-cell">{{
                             formatDateTime(recipient.sent_at)

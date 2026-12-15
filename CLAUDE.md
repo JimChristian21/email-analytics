@@ -64,6 +64,10 @@ resources/js/
    Attachments are never attached: the sent copy lists them as tracked
    download links (`tracking.download`, recorded as a click with
    `email_attachment_id`); the stored copy only names them.
+   Uploaded **Documents** (PDF library) have a public link `f/{token}`
+   (`documents.view`, opens inline). Pasted into a body, it is rewritten like
+   any link; `TrackingInjector` tags the `email_links` row with `document_id`,
+   so its clicks count as document views.
 5. Status semantics: `sent` = accepted by SMTP/API. `delivered`/`bounced` only
    from verified provider webhooks (Resend). Opens are _not_ proof of reading.
 
@@ -101,6 +105,8 @@ resources/js/
   (link scanners prefetch GETs). One-click `List-Unsubscribe-Post` supported.
 - Attachments: extension/MIME allowlist + size limits, stored on the private disk.
   Download links serve only files of the recipient token's own email.
+- Documents: PDF only (extension + MIME), private disk, served only by their
+  40-char random token with an explicit `application/pdf` type and `nosniff`.
 - CSV export neutralises formula injection.
 
 ## Coding standards

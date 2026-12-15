@@ -7,6 +7,7 @@ use App\Enums\RecipientStatus;
 use App\Models\Email;
 use App\Models\EmailAttachment;
 use App\Models\EmailEvent;
+use App\Models\EmailLink;
 use App\Models\EmailRecipient;
 use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
@@ -48,6 +49,31 @@ class AnalyticsService
             EmailRecipient::query()->whereBetween('sent_at', [$from, $to]),
             $failed,
         );
+    }
+
+    /**
+     * Views of uploaded documents linked in an email: clicks on each
+     * document's tracked link and distinct recipients who opened it.
+     *
+     * @return Collection<int, array{name: string, views: int, recipients: int}>
+     */
+    public function documentViews(Email $email): Collection
+    {
+        return $email->links()
+            ->whereNotNull('document_id')
+            ->with('document:id,name')
+            ->withCount([
+                'events as views_count',
+                'events as recipients_count' => fn (Builder $query) => $query->select(DB::raw('COUNT(DISTINCT email_recipient_id)')),
+            ])
+            ->get()
+            ->filter(fn (EmailLink $link) => $link->document !== null)
+            ->map(fn (EmailLink $link) => [
+                'name' => $link->document->name ?? '',
+                'views' => (int) $link->getAttribute('views_count'),
+                'recipients' => (int) $link->getAttribute('recipients_count'),
+            ])
+            ->values();
     }
 
     /**

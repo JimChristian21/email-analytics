@@ -24,7 +24,7 @@ type TimelineEvent = {
     label: string;
     occurred_at: string;
     url: string | null;
-    attachment: string | null;
+    file: string | null;
     user_agent: string | null;
     provider: string | null;
     details: Record<string, unknown> | null;
@@ -193,11 +193,8 @@ const facts: { label: string; value: () => string }[] = [
                         <p v-if="event.url" class="mt-1 truncate text-sm">
                             {{ event.url }}
                         </p>
-                        <p
-                            v-if="event.attachment"
-                            class="mt-1 truncate text-sm"
-                        >
-                            {{ event.attachment }}
+                        <p v-if="event.file" class="mt-1 truncate text-sm">
+                            {{ event.file }}
                         </p>
                         <p
                             v-if="event.user_agent"

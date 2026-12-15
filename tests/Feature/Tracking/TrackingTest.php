@@ -129,9 +129,9 @@ test('the email page shows downloads per attachment and splits link clicks from 
             ->where('recipients.data.0.id', $alice->id)
             ->where('recipients.data.0.clicks_count', 3)
             ->where('recipients.data.0.link_clicks_count', 1)
-            ->where('recipients.data.0.downloads_count', 2)
+            ->where('recipients.data.0.files_count', 2)
             ->where('recipients.data.1.link_clicks_count', 0)
-            ->where('recipients.data.1.downloads_count', 1));
+            ->where('recipients.data.1.files_count', 1));
 });
 
 test('downloads are served but not recorded when click tracking is off', function () {
