@@ -2,31 +2,25 @@
 
 namespace App\Mail;
 
-use App\Models\EmailAttachment;
 use App\Models\MailSetting;
-use Illuminate\Mail\Attachment;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
-use Illuminate\Support\Collection;
 
 /**
  * A fully rendered email. All personalisation and tracking has already been
- * applied by the time this mailable is built.
+ * applied by the time this mailable is built. Files are never attached:
+ * the body links to them as tracked downloads.
  */
 class RecipientMessage extends Mailable
 {
-    /**
-     * @param  Collection<int, EmailAttachment>  $files
-     */
     public function __construct(
         public readonly Address $recipient,
         public readonly string $subjectLine,
         public readonly string $body,
         public readonly MailSetting $settings,
-        public readonly Collection $files = new Collection,
         public readonly ?string $unsubscribeUrl = null,
     ) {}
 
@@ -56,18 +50,5 @@ class RecipientMessage extends Mailable
             'List-Unsubscribe' => '<'.$this->unsubscribeUrl.'>',
             'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
         ]);
-    }
-
-    /**
-     * @return array<int, Attachment>
-     */
-    public function attachments(): array
-    {
-        return $this->files
-            ->map(fn (EmailAttachment $file): Attachment => Attachment::fromStorageDisk(EmailAttachment::DISK, $file->path)
-                ->as($file->original_name)
-                ->withMime($file->mime_type))
-            ->values()
-            ->all();
     }
 }

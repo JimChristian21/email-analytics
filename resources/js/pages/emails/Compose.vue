@@ -237,6 +237,11 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
             <Card>
                 <CardHeader>
                     <CardTitle>Attachments</CardTitle>
+                    <CardDescription>
+                        Sent as download links in the email, not as attached
+                        files. With click tracking on, each download is recorded
+                        as a click.
+                    </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <AttachmentInput

@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Tracking;
 
 use App\Http\Controllers\Controller;
+use App\Models\EmailAttachment;
 use App\Models\EmailLink;
 use App\Models\EmailRecipient;
 use App\Services\EngagementRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Public endpoints hit by recipients' mail clients.
@@ -56,5 +59,33 @@ class TrackingController extends Controller
         $this->recorder->recordClick($recipient, $emailLink, $request);
 
         return redirect()->away($emailLink->url);
+    }
+
+    /**
+     * Serves an attachment of the recipient's email from the private disk.
+     * Only attachments belonging to that email are reachable, and the
+     * download is recorded as a click when click tracking is on.
+     */
+    public function download(Request $request, string $token, int $attachment): StreamedResponse
+    {
+        $recipient = EmailRecipient::query()->with('message')->where('token', $token)->firstOrFail();
+
+        $file = EmailAttachment::query()
+            ->where('email_id', $recipient->email_id)
+            ->whereKey($attachment)
+            ->firstOrFail();
+
+        $disk = Storage::disk(EmailAttachment::DISK);
+        abort_unless($disk->exists($file->path), 404);
+
+        if ($recipient->sent_at !== null && $recipient->message->track_clicks) {
+            $this->recorder->recordDownload($recipient, $file, $request);
+        }
+
+        return $disk->download($file->path, $file->original_name, [
+            'Content-Type' => $file->mime_type,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 }

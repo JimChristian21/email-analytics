@@ -4,9 +4,11 @@ use App\Enums\ContactStatus;
 use App\Enums\EmailEventType;
 use App\Models\Contact;
 use App\Models\Email;
+use App\Models\EmailAttachment;
 use App\Models\EmailEvent;
 use App\Models\EmailLink;
 use App\Models\EmailRecipient;
+use Illuminate\Support\Facades\Storage;
 
 function sentRecipient(): EmailRecipient
 {
@@ -65,6 +67,72 @@ test('the click endpoint cannot be used as an open redirect', function () {
 
     $this->get(route('tracking.click', [$recipient->token, $foreignLink->token]))->assertNotFound();
     $this->get('/t/c/'.$recipient->token.'/https%3A%2F%2Fevil.example')->assertNotFound();
+});
+
+function attachmentFor(Email $email, string $name = 'report.pdf'): EmailAttachment
+{
+    $path = 'attachments/'.$email->id.'/'.$name;
+    Storage::disk(EmailAttachment::DISK)->put($path, 'file-contents');
+
+    return $email->attachments()->create([
+        'path' => $path,
+        'original_name' => $name,
+        'mime_type' => 'application/pdf',
+        'size' => 13,
+    ]);
+}
+
+test('attachment downloads serve the file and are recorded as clicks', function () {
+    Storage::fake(EmailAttachment::DISK);
+    $recipient = sentRecipient();
+    $attachment = attachmentFor($recipient->message);
+
+    $response = $this->get(route('tracking.download', [$recipient->token, $attachment->id]))
+        ->assertOk()
+        ->assertDownload('report.pdf')
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+    expect($response->streamedContent())->toBe('file-contents');
+
+    $recipient->refresh();
+    $event = EmailEvent::where('type', EmailEventType::Clicked)->sole();
+    expect($recipient->clicks_count)->toBe(1)
+        ->and($recipient->first_clicked_at)->not->toBeNull()
+        ->and($event->email_attachment_id)->toBe($attachment->id)
+        ->and($event->email_link_id)->toBeNull();
+});
+
+test('downloads are served but not recorded when click tracking is off', function () {
+    Storage::fake(EmailAttachment::DISK);
+    $recipient = sentRecipient();
+    $recipient->message->update(['track_clicks' => false]);
+    $attachment = attachmentFor($recipient->message);
+
+    $this->get(route('tracking.download', [$recipient->token, $attachment->id]))->assertOk();
+
+    expect(EmailEvent::count())->toBe(0)
+        ->and($recipient->fresh()->clicks_count)->toBe(0);
+});
+
+test('only attachments of the recipient\'s own email can be downloaded', function () {
+    Storage::fake(EmailAttachment::DISK);
+    $recipient = sentRecipient();
+    $foreign = attachmentFor(Email::factory()->sent()->create(), 'secret.pdf');
+
+    $this->get(route('tracking.download', [$recipient->token, $foreign->id]))->assertNotFound();
+    $this->get(route('tracking.download', [str_repeat('x', 64), $foreign->id]))->assertNotFound();
+
+    expect(EmailEvent::count())->toBe(0);
+});
+
+test('a missing attachment file returns 404 and records nothing', function () {
+    Storage::fake(EmailAttachment::DISK);
+    $recipient = sentRecipient();
+    $attachment = attachmentFor($recipient->message);
+    Storage::disk(EmailAttachment::DISK)->delete($attachment->path);
+
+    $this->get(route('tracking.download', [$recipient->token, $attachment->id]))->assertNotFound();
+
+    expect(EmailEvent::count())->toBe(0);
 });
 
 test('visiting the unsubscribe link does not unsubscribe (protects against link scanners)', function () {

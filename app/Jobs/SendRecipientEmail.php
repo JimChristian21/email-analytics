@@ -93,7 +93,6 @@ class SendRecipientEmail implements ShouldQueue
                     $rendered->subject,
                     $rendered->trackedHtml,
                     $settings,
-                    $email->attachments,
                     $rendered->unsubscribeUrl,
                 ));
         } catch (Throwable $e) {

@@ -31,6 +31,7 @@ Route::redirect('/', '/dashboard')->name('home');
 Route::middleware('throttle:tracking')->group(function () {
     Route::get('t/o/{token}', [TrackingController::class, 'open'])->name('tracking.open');
     Route::get('t/c/{token}/{link}', [TrackingController::class, 'click'])->name('tracking.click');
+    Route::get('t/d/{token}/{attachment}', [TrackingController::class, 'download'])->whereNumber('attachment')->name('tracking.download');
     Route::get('unsubscribe/{token}', [UnsubscribeController::class, 'show'])->name('unsubscribe.show');
     Route::post('unsubscribe/{token}', [UnsubscribeController::class, 'store'])->name('unsubscribe.store');
 });

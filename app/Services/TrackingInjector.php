@@ -61,12 +61,14 @@ class TrackingInjector
     }
 
     /**
-     * Only absolute http(s) links are tracked; unsubscribe links never are.
+     * Only absolute http(s) links are tracked; unsubscribe links and the
+     * app's own tracking links (e.g. attachment downloads) never are.
      */
     private function isTrackable(string $url): bool
     {
         return preg_match('#^https?://#i', $url) === 1
             && ! str_starts_with($url, url('/unsubscribe/'))
+            && ! str_starts_with($url, url('/t/'))
             && strlen($url) <= 2048;
     }
 

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\EmailEventType;
+use App\Models\EmailAttachment;
 use App\Models\EmailEvent;
 use App\Models\EmailLink;
 use App\Models\EmailRecipient;
@@ -30,8 +31,22 @@ class EngagementRecorder
 
     public function recordClick(EmailRecipient $recipient, EmailLink $link, Request $request): void
     {
-        DB::transaction(function () use ($recipient, $link, $request): void {
-            $this->event($recipient, EmailEventType::Clicked, $request, $link);
+        $this->click($recipient, $request, link: $link);
+    }
+
+    /**
+     * A download is a click on the attachment's link, so it counts towards
+     * clicks and click rate like any other link.
+     */
+    public function recordDownload(EmailRecipient $recipient, EmailAttachment $attachment, Request $request): void
+    {
+        $this->click($recipient, $request, attachment: $attachment);
+    }
+
+    private function click(EmailRecipient $recipient, Request $request, ?EmailLink $link = null, ?EmailAttachment $attachment = null): void
+    {
+        DB::transaction(function () use ($recipient, $request, $link, $attachment): void {
+            $this->event($recipient, EmailEventType::Clicked, $request, $link, $attachment);
 
             EmailRecipient::query()->whereKey($recipient->id)->increment('clicks_count');
             EmailRecipient::query()->whereKey($recipient->id)->whereNull('first_clicked_at')->update(['first_clicked_at' => now()]);
@@ -51,11 +66,17 @@ class EngagementRecorder
         });
     }
 
-    private function event(EmailRecipient $recipient, EmailEventType $type, Request $request, ?EmailLink $link = null): void
-    {
+    private function event(
+        EmailRecipient $recipient,
+        EmailEventType $type,
+        Request $request,
+        ?EmailLink $link = null,
+        ?EmailAttachment $attachment = null,
+    ): void {
         EmailEvent::query()->create([
             'email_recipient_id' => $recipient->id,
             'email_link_id' => $link?->id,
+            'email_attachment_id' => $attachment?->id,
             'type' => $type,
             'ip_address' => $request->ip(),
             'user_agent' => Str::limit((string) $request->userAgent(), 500, ''),

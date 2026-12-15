@@ -61,8 +61,11 @@ resources/js/
 4. `RecipientMessageBuilder` renders variables, adds the unsubscribe footer
    (marketing), stores the rendered copy (`rendered_html`, without tracking),
    then `TrackingInjector` adds the pixel and rewrites links for sending.
+   Attachments are never attached: the sent copy lists them as tracked
+   download links (`tracking.download`, recorded as a click with
+   `email_attachment_id`); the stored copy only names them.
 5. Status semantics: `sent` = accepted by SMTP/API. `delivered`/`bounced` only
-   from verified provider webhooks (Resend). Opens are *not* proof of reading.
+   from verified provider webhooks (Resend). Opens are _not_ proof of reading.
 
 ### Conventions learned the hard way
 
@@ -97,11 +100,13 @@ resources/js/
 - Unsubscribe GET shows a confirmation page; only POST unsubscribes
   (link scanners prefetch GETs). One-click `List-Unsubscribe-Post` supported.
 - Attachments: extension/MIME allowlist + size limits, stored on the private disk.
+  Download links serve only files of the recipient token's own email.
 - CSV export neutralises formula injection.
 
 ## Coding standards
 
 ### PHP
+
 - PSR-4/PSR-12 via Pint (`laravel` preset). Typed params/returns everywhere.
 - Constructor injection; `final`-style small classes; meaningful names.
 - Model attributes via `#[Fillable]`/`#[Hidden]`; casts in `casts()`.
@@ -109,6 +114,7 @@ resources/js/
 - Do not add `@phpstan-ignore` or baselines — fix the type.
 
 ### Vue / TypeScript
+
 - `<script setup lang="ts">`, typed `defineProps`/`defineEmits`, no `any`.
 - Routes via Wayfinder (`@/routes`, `@/actions`) — never hard-code URLs
   (exception: the `/settings` redirect used for nav highlighting).
@@ -117,6 +123,7 @@ resources/js/
 - Accessibility: labelled inputs, `sr-only` headings, keyboard-reachable actions.
 
 ### Tests
+
 - Pest, feature-first. `Mail::fake()` / `Queue::fake()` for sending.
 - Cover: contacts, template rendering, sending, scheduling, tracking,
   analytics, duplicate-send prevention, unsubscribe, webhooks.

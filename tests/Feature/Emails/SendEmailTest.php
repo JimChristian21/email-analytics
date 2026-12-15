@@ -131,7 +131,7 @@ test('tracking and the unsubscribe link can be disabled', function () {
         && ! str_contains($mail->body, 'Unsubscribe'));
 });
 
-test('attachments are sent with the email', function () {
+test('attachments are sent as tracked download links, not attached files', function () {
     $contact = Contact::factory()->create();
 
     $this->post(route('emails.store'), composePayload([
@@ -140,7 +140,31 @@ test('attachments are sent with the email', function () {
         'attachments' => [UploadedFile::fake()->create('report.pdf', 10, 'application/pdf')],
     ]));
 
-    Mail::assertSent(RecipientMessage::class, fn (RecipientMessage $mail) => count($mail->attachments()) === 1);
+    $recipient = EmailRecipient::sole();
+    $attachment = Email::sole()->attachments->sole();
+    $downloadUrl = e(route('tracking.download', ['token' => $recipient->token, 'attachment' => $attachment->id]));
+
+    Mail::assertSent(RecipientMessage::class, fn (RecipientMessage $mail) => $mail->attachments === [] && $mail->rawAttachments === []
+        && str_contains($mail->body, 'href="'.$downloadUrl.'"')
+        && str_contains($mail->body, 'report.pdf'));
+
+    // The stored copy names the file but carries no download link.
+    expect($recipient->rendered_html)->toContain('report.pdf')
+        ->not->toContain('/t/d/');
+});
+
+test('attachment download links are included even with click tracking off', function () {
+    $contact = Contact::factory()->create();
+
+    $this->post(route('emails.store'), composePayload([
+        'intent' => 'send',
+        'track_clicks' => false,
+        'contact_ids' => [$contact->id],
+        'attachments' => [UploadedFile::fake()->create('report.pdf', 10, 'application/pdf')],
+    ]));
+
+    Mail::assertSent(RecipientMessage::class, fn (RecipientMessage $mail) => str_contains($mail->body, '/t/d/')
+        && ! str_contains($mail->body, '/t/c/'));
 });
 
 test('sent emails can no longer be edited', function () {

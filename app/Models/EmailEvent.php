@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $email_recipient_id
  * @property int|null $email_link_id
+ * @property int|null $email_attachment_id
  * @property EmailEventType $type
  * @property string|null $provider
  * @property string|null $provider_event_id
@@ -22,7 +23,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  */
 #[Fillable([
-    'email_recipient_id', 'email_link_id', 'type', 'provider', 'provider_event_id',
+    'email_recipient_id', 'email_link_id', 'email_attachment_id', 'type', 'provider', 'provider_event_id',
     'ip_address', 'user_agent', 'metadata', 'occurred_at',
 ])]
 class EmailEvent extends Model
@@ -43,6 +44,16 @@ class EmailEvent extends Model
     public function link(): BelongsTo
     {
         return $this->belongsTo(EmailLink::class, 'email_link_id');
+    }
+
+    /**
+     * Set when the event is a tracked attachment download.
+     *
+     * @return BelongsTo<EmailAttachment, $this>
+     */
+    public function attachment(): BelongsTo
+    {
+        return $this->belongsTo(EmailAttachment::class, 'email_attachment_id');
     }
 
     protected function casts(): array

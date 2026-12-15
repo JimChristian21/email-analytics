@@ -70,7 +70,20 @@ Status legend: `[x]` done · `[ ]` pending
   `update:open` → `settle(false)` won the race. The confirm button is now a plain `Button`.
   Found by driving Compose → Send now in headless Chrome; sends had only been tested via tinker.
 
+## Changes
+
+- 2026-12-15 — Attachments are sent as tracked download links instead of attached files.
+  The email gets an "Attachments" list linking to `t/d/{token}/{attachment}`, which serves the
+  file from the private disk (only files of that recipient's email) and records a `clicked`
+  event with `email_attachment_id`, so downloads count towards clicks and click rate. Links are
+  always included; recording follows the email's "Track clicks" setting. The stored copy only
+  names the files. The recipient timeline shows these events as "Downloaded".
+
 ## Known limitations / possible next steps
+
+- Attachment download links stop working if the email is deleted or `APP_URL` changes
+  (e.g. an ngrok tunnel); use a stable public domain before sending real campaigns.
+- Link scanners that prefetch links can record clicks and downloads that no person made.
 
 - Plain SMTP cannot confirm delivery or bounces; only Resend webhooks are supported.
   Other providers (SES, Mailgun) would add a `WebhookHandler` strategy + a `MailProvider` case.
