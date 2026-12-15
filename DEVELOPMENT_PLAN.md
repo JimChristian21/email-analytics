@@ -100,6 +100,11 @@ Status legend: `[x]` done · `[ ]` pending
   ("Linked documents"), and on the recipient timeline ("Viewed document"). The recipients table's
   "Downloads" column became "Files opened" (attachment downloads + document views). Renaming keeps
   the link; deleting removes the file (sent links then 404) but keeps the click history.
+- 2026-12-16 — Production moved to `https://app.ydnpowerfiles.com` (APP_URL, templates, Resend webhook).
+  The on-forge domain stays as an alias so links in emails already sent keep working.
+- 2026-12-16 — Document share links (`s/{token}`) for sharing outside email (WhatsApp, website):
+  every open is counted anonymously (Documents page: "Share opens" + last open). Link-preview bots,
+  crawlers, HEAD/resumed range requests and same-browser reloads within 30 minutes are not counted.
 
 ## Known limitations / possible next steps
 
@@ -108,6 +113,8 @@ Status legend: `[x]` done · `[ ]` pending
 - Link scanners that prefetch links can record clicks and downloads that no person made.
 - Document views are clicks on the tracked link: opening the public link directly (forwarded link,
   bookmark) is not counted, and we can't see pages read or time spent inside the PDF.
+- Share opens are anonymous and approximate: bot filtering is by user agent, and one person on
+  two devices (or after 30 minutes) counts twice.
 
 - Plain SMTP cannot confirm delivery or bounces; only Resend webhooks are supported.
   Other providers (SES, Mailgun) would add a `WebhookHandler` strategy + a `MailProvider` case.

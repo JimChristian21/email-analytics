@@ -67,7 +67,12 @@ resources/js/
    Uploaded **Documents** (PDF library) have a public link `f/{token}`
    (`documents.view`, opens inline). Pasted into a body, it is rewritten like
    any link; `TrackingInjector` tags the `email_links` row with `document_id`,
-   so its clicks count as document views.
+   so its clicks count as document views. Each document also has a **share
+   link** `s/{share_token}` (`documents.share`) for use outside emails: it
+   counts anonymous opens (`document_share_opens`, via `ShareOpenRecorder`:
+   bots/link previews, HEAD, resumed ranges and same-browser reloads within
+   30 min are not counted). A share link pasted into an email is stored as
+   the plain link, so a recipient's view is never also a share open.
 5. Status semantics: `sent` = accepted by SMTP/API. `delivered`/`bounced` only
    from verified provider webhooks (Resend). Opens are _not_ proof of reading.
 

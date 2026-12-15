@@ -3,6 +3,7 @@
 use App\Enums\EmailEventType;
 use App\Models\Contact;
 use App\Models\Document;
+use App\Models\DocumentShareOpen;
 use App\Models\EmailEvent;
 use App\Models\EmailLink;
 use App\Models\EmailRecipient;
@@ -162,4 +163,100 @@ test('deleting a document keeps the view history of sent emails', function () {
     expect($link->fresh()->document_id)->toBeNull()
         ->and(EmailEvent::count())->toBe(1)
         ->and($recipient->fresh()->clicks_count)->toBe(1);
+});
+
+const BROWSER = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+test('the share link shows the pdf and counts the open', function () {
+    $document = storedDocument();
+
+    $response = $this->withHeader('User-Agent', BROWSER)
+        ->get(route('documents.share', $document->share_token))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
+
+    expect($response->headers->get('Content-Disposition'))->toStartWith('inline')
+        ->and($response->headers->get('Cache-Control'))->toContain('no-store')
+        ->and($document->shareOpens()->count())->toBe(1)
+        ->and($document->share_token)->not->toBe($document->token);
+});
+
+test('reloads within 30 minutes count once, later opens count again', function () {
+    $document = storedDocument();
+    $open = fn () => $this->withHeader('User-Agent', BROWSER)->get(route('documents.share', $document->share_token))->assertOk();
+
+    $open();
+    $open();
+    expect($document->shareOpens()->count())->toBe(1);
+
+    $this->travel(31)->minutes();
+    $open();
+    expect($document->shareOpens()->count())->toBe(2);
+});
+
+test('link previews, crawlers and partial requests are served but not counted', function (string $userAgent) {
+    $document = storedDocument();
+
+    $this->withHeader('User-Agent', $userAgent)->get(route('documents.share', $document->share_token))->assertOk();
+
+    expect($document->shareOpens()->count())->toBe(0);
+})->with([
+    'WhatsApp/2.23.20.0 A',
+    'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+    'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)',
+    'TelegramBot (like TwitterBot)',
+    'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+    'curl/8.7.1',
+    '',
+]);
+
+test('a resumed range request is not counted as a new open', function () {
+    $document = storedDocument();
+
+    $this->withHeaders(['User-Agent' => BROWSER, 'Range' => 'bytes=500-'])
+        ->get(route('documents.share', $document->share_token));
+
+    expect($document->shareOpens()->count())->toBe(0);
+});
+
+test('the documents page shows share links and share opens', function () {
+    signIn();
+    $document = storedDocument();
+    $this->withHeader('User-Agent', BROWSER)->get(route('documents.share', $document->share_token));
+
+    $this->get(route('documents.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('documents.data.0.share_url', route('documents.share', $document->share_token))
+            ->where('documents.data.0.share_opens_count', 1)
+            ->where('documents.data.0.last_share_open_at', fn ($value) => is_string($value) && $value !== ''));
+});
+
+test('a share link pasted in an email is tracked per recipient, not as a share open', function () {
+    $document = storedDocument();
+    $recipient = documentRecipient();
+
+    app(TrackingInjector::class)->inject('<a href="'.$document->shareUrl().'">Notice</a>', $recipient, false, true);
+    $link = EmailLink::sole();
+
+    expect($link->document_id)->toBe($document->id)
+        ->and($link->url)->toBe($document->publicUrl());
+
+    $this->withHeader('User-Agent', BROWSER)
+        ->get(route('tracking.click', [$recipient->token, $link->token]))
+        ->assertRedirect($document->publicUrl());
+
+    expect($recipient->fresh()->clicks_count)->toBe(1)
+        ->and($document->shareOpens()->count())->toBe(0);
+});
+
+test('deleting a document disables its share link and removes its share opens', function () {
+    signIn();
+    $document = storedDocument();
+    $this->withHeader('User-Agent', BROWSER)->get(route('documents.share', $document->share_token));
+    $shareToken = $document->share_token;
+
+    $this->delete(route('documents.destroy', $document));
+
+    $this->get(route('documents.share', $shareToken))->assertNotFound();
+    expect(DocumentShareOpen::count())->toBe(0);
 });

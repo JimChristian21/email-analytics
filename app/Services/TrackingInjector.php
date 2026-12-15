@@ -75,32 +75,36 @@ class TrackingInjector
 
     private function linkFor(int $emailId, string $url): EmailLink
     {
+        $document = $this->documentFor($url);
+
         return EmailLink::query()->createOrFirst(
             ['email_id' => $emailId, 'url_hash' => hash('sha256', $url)],
-            ['url' => $url, 'token' => Str::random(40), 'document_id' => $this->documentId($url)],
+            [
+                // A pasted share link redirects to the plain link, so the view
+                // counts once (for the recipient), not also as a share open.
+                'url' => $document?->publicUrl() ?? $url,
+                'token' => Str::random(40),
+                'document_id' => $document?->id,
+            ],
         );
     }
 
     /**
-     * Links to an uploaded document (documents.view) are tagged with it, so
-     * clicks show up as views of that document.
+     * Links to an uploaded document (its plain or share link) are tagged with
+     * it, so clicks show up as views of that document.
      */
-    private function documentId(string $url): ?int
+    private function documentFor(string $url): ?Document
     {
-        $prefix = url('/f').'/';
+        foreach (['token' => url('/f').'/', 'share_token' => url('/s').'/'] as $column => $prefix) {
+            if (! str_starts_with($url, $prefix)) {
+                continue;
+            }
 
-        if (! str_starts_with($url, $prefix)) {
-            return null;
+            $token = strtok(substr($url, strlen($prefix)), '/?#');
+
+            return $token === false ? null : Document::query()->where($column, $token)->first();
         }
 
-        $token = strtok(substr($url, strlen($prefix)), '/?#');
-
-        if ($token === false) {
-            return null;
-        }
-
-        $id = Document::query()->where('token', $token)->value('id');
-
-        return is_int($id) ? $id : null;
+        return null;
     }
 }

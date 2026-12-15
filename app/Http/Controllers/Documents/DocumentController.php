@@ -9,7 +9,6 @@ use App\Models\Document;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,7 +21,9 @@ class DocumentController extends Controller
                 'links',
                 'views',
                 'views as viewers_count' => fn ($query) => $query->select(DB::raw('COUNT(DISTINCT email_events.email_recipient_id)')),
+                'shareOpens',
             ])
+            ->withMax('shareOpens', 'opened_at')
             ->latest()
             ->paginate(25);
 
@@ -39,7 +40,6 @@ class DocumentController extends Controller
 
         Document::create([
             'name' => $request->string('name')->toString(),
-            'token' => Str::random(40),
             'path' => $file->store('documents', Document::DISK),
             'original_name' => $file->getClientOriginalName(),
             'mime_type' => 'application/pdf',

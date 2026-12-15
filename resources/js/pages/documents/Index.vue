@@ -6,6 +6,7 @@ import {
     FolderOpen,
     Link as LinkIcon,
     Pencil,
+    Share2,
     Trash2,
     Upload,
 } from '@lucide/vue';
@@ -36,7 +37,12 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useConfirm } from '@/composables/useConfirm';
-import { formatBytes, formatDate, formatNumber } from '@/lib/format';
+import {
+    formatBytes,
+    formatDate,
+    formatDateTime,
+    formatNumber,
+} from '@/lib/format';
 import { destroy, index, store, update } from '@/routes/documents';
 import type { Document, Paginated } from '@/types';
 
@@ -152,6 +158,10 @@ function copyLink(document: Document): Promise<void> {
     return copy(document.url, 'Link');
 }
 
+function copyShareLink(document: Document): Promise<void> {
+    return copy(document.share_url, 'Share link');
+}
+
 function copyHtml(document: Document): Promise<void> {
     return copy(
         `<a href="${escapeHtml(document.url)}">${escapeHtml(document.name)}</a>`,
@@ -185,9 +195,10 @@ function copyHtml(document: Document): Promise<void> {
                     <TableHead class="hidden text-right md:table-cell"
                         >Emails</TableHead
                     >
-                    <TableHead class="text-right">Views</TableHead>
+                    <TableHead class="text-right">Email views</TableHead>
                     <TableHead class="text-right">Recipients</TableHead>
-                    <TableHead class="w-40"
+                    <TableHead class="text-right">Share opens</TableHead>
+                    <TableHead class="w-48"
                         ><span class="sr-only">Actions</span></TableHead
                     >
                 </TableRow>
@@ -214,13 +225,34 @@ function copyHtml(document: Document): Promise<void> {
                     <TableCell class="text-right tabular-nums">{{
                         formatNumber(document.viewers_count ?? 0)
                     }}</TableCell>
+                    <TableCell class="text-right">
+                        <p class="tabular-nums">
+                            {{ formatNumber(document.share_opens_count ?? 0) }}
+                        </p>
+                        <p
+                            v-if="document.last_share_open_at"
+                            class="text-xs text-muted-foreground"
+                        >
+                            last
+                            {{ formatDateTime(document.last_share_open_at) }}
+                        </p>
+                    </TableCell>
                     <TableCell>
                         <div class="flex justify-end gap-1">
                             <Button
                                 variant="ghost"
                                 size="icon-sm"
+                                :aria-label="`Copy share link to ${document.name}`"
+                                title="Copy share link (counts every open; for WhatsApp, website, etc.)"
+                                @click="copyShareLink(document)"
+                            >
+                                <Share2 />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
                                 :aria-label="`Copy link to ${document.name}`"
-                                title="Copy link"
+                                title="Copy email link (tracked per recipient when sent in an email)"
                                 @click="copyLink(document)"
                             >
                                 <LinkIcon />

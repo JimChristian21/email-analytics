@@ -49,10 +49,13 @@ export type Document = {
     original_name: string;
     size: number;
     url: string;
+    share_url: string;
     created_at: string | null;
     emails_count?: number;
     views_count?: number;
     viewers_count?: number;
+    share_opens_count?: number;
+    last_share_open_at?: string | null;
 };
 
 export type ContactGroup = {

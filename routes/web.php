@@ -10,6 +10,7 @@ use App\Http\Controllers\Contacts\ContactSearchController;
 use App\Http\Controllers\Contacts\ContactSubscriptionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Documents\DocumentController;
+use App\Http\Controllers\Documents\DocumentShareController;
 use App\Http\Controllers\Documents\DocumentViewController;
 use App\Http\Controllers\Emails\CancelScheduledEmailController;
 use App\Http\Controllers\Emails\EmailAttachmentController;
@@ -35,6 +36,7 @@ Route::middleware('throttle:tracking')->group(function () {
     Route::get('t/c/{token}/{link}', [TrackingController::class, 'click'])->name('tracking.click');
     Route::get('t/d/{token}/{attachment}', [TrackingController::class, 'download'])->whereNumber('attachment')->name('tracking.download');
     Route::get('f/{token}', DocumentViewController::class)->where('token', '[A-Za-z0-9]{40}')->name('documents.view');
+    Route::get('s/{token}', DocumentShareController::class)->where('token', '[A-Za-z0-9]{40}')->name('documents.share');
     Route::get('unsubscribe/{token}', [UnsubscribeController::class, 'show'])->name('unsubscribe.show');
     Route::post('unsubscribe/{token}', [UnsubscribeController::class, 'store'])->name('unsubscribe.store');
 });
