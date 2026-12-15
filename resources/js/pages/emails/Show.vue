@@ -42,6 +42,8 @@ type RecipientRow = {
     status_label: string;
     opens_count: number;
     clicks_count: number;
+    link_clicks_count: number;
+    downloads_count: number;
     sent_at: string | null;
     error: string | null;
 };
@@ -53,6 +55,10 @@ const props = defineProps<{
     metrics: Metrics;
     statusCounts: Record<string, number>;
     recipients: SimplePaginated<RecipientRow>;
+    attachmentDownloads: Record<
+        number,
+        { downloads: number; recipients: number }
+    >;
     filters: { search: string | null; status: string | null };
     recipientStatuses: Option[];
 }>();
@@ -73,6 +79,19 @@ const editable = computed(() =>
 const dispatched = computed(() =>
     ['sending', 'sent'].includes(props.email.status),
 );
+
+function downloadSummary(attachmentId: number): string {
+    const stats = props.attachmentDownloads[attachmentId];
+
+    if (!stats || stats.downloads === 0) {
+        return 'Not downloaded yet';
+    }
+
+    const downloads = `${formatNumber(stats.downloads)} download${stats.downloads === 1 ? '' : 's'}`;
+    const recipients = `${formatNumber(stats.recipients)} recipient${stats.recipients === 1 ? '' : 's'}`;
+
+    return `${downloads} · ${recipients}`;
+}
 
 async function remove(): Promise<void> {
     const confirmed = await confirm({
@@ -207,6 +226,12 @@ async function cancelSchedule(): Promise<void> {
                         <span class="text-muted-foreground">{{
                             formatBytes(file.size)
                         }}</span>
+                        <span
+                            v-if="dispatched && email.track_clicks"
+                            class="ml-auto text-muted-foreground tabular-nums"
+                        >
+                            {{ downloadSummary(file.id) }}
+                        </span>
                     </li>
                 </ul>
             </CardContent>
@@ -249,7 +274,8 @@ async function cancelSchedule(): Promise<void> {
                         <TableHead>Recipient</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead class="text-right">Opens</TableHead>
-                        <TableHead class="text-right">Clicks</TableHead>
+                        <TableHead class="text-right">Link clicks</TableHead>
+                        <TableHead class="text-right">Downloads</TableHead>
                         <TableHead class="hidden md:table-cell">Sent</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -287,7 +313,10 @@ async function cancelSchedule(): Promise<void> {
                             recipient.opens_count
                         }}</TableCell>
                         <TableCell class="text-right tabular-nums">{{
-                            recipient.clicks_count
+                            recipient.link_clicks_count
+                        }}</TableCell>
+                        <TableCell class="text-right tabular-nums">{{
+                            recipient.downloads_count
                         }}</TableCell>
                         <TableCell class="hidden md:table-cell">{{
                             formatDateTime(recipient.sent_at)

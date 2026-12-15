@@ -101,6 +101,39 @@ test('attachment downloads serve the file and are recorded as clicks', function 
         ->and($event->email_link_id)->toBeNull();
 });
 
+test('the email page shows downloads per attachment and splits link clicks from downloads', function () {
+    Storage::fake(EmailAttachment::DISK);
+    $alice = sentRecipient();
+    $email = $alice->message;
+    $bob = EmailRecipient::factory()->sent()->for($email, 'message')->create();
+    $report = attachmentFor($email);
+    $unopened = attachmentFor($email, 'price-list.pdf');
+    $link = EmailLink::create([
+        'email_id' => $email->id,
+        'url' => 'https://example.com/landing',
+        'url_hash' => hash('sha256', 'https://example.com/landing'),
+        'token' => 'link-token-456',
+    ]);
+
+    $this->get(route('tracking.download', [$alice->token, $report->id]))->assertOk();
+    $this->get(route('tracking.download', [$alice->token, $report->id]))->assertOk();
+    $this->get(route('tracking.download', [$bob->token, $report->id]))->assertOk();
+    $this->get(route('tracking.click', [$alice->token, $link->token]))->assertRedirect();
+
+    signIn();
+    $this->get(route('emails.show', $email))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where("attachmentDownloads.{$report->id}", ['downloads' => 3, 'recipients' => 2])
+            ->where("attachmentDownloads.{$unopened->id}", ['downloads' => 0, 'recipients' => 0])
+            ->where('recipients.data.0.id', $alice->id)
+            ->where('recipients.data.0.clicks_count', 3)
+            ->where('recipients.data.0.link_clicks_count', 1)
+            ->where('recipients.data.0.downloads_count', 2)
+            ->where('recipients.data.1.link_clicks_count', 0)
+            ->where('recipients.data.1.downloads_count', 1));
+});
+
 test('downloads are served but not recorded when click tracking is off', function () {
     Storage::fake(EmailAttachment::DISK);
     $recipient = sentRecipient();

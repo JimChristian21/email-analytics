@@ -86,6 +86,7 @@ class EmailController extends Controller
         $recipients = $email->recipients()
             ->when($filters['search'] ?? null, fn ($query, string $term) => $query->whereLike('email', '%'.$term.'%'))
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->withCount(['events as downloads_count' => fn ($query) => $query->whereNotNull('email_attachment_id')])
             ->orderBy('id')
             ->paginate(25)
             ->withQueryString()
@@ -97,6 +98,9 @@ class EmailController extends Controller
                 'status_label' => $recipient->status->label(),
                 'opens_count' => $recipient->opens_count,
                 'clicks_count' => $recipient->clicks_count,
+                // clicks_count includes downloads; split them for the table.
+                'link_clicks_count' => max(0, $recipient->clicks_count - (int) $recipient->getAttribute('downloads_count')),
+                'downloads_count' => (int) $recipient->getAttribute('downloads_count'),
                 'sent_at' => $recipient->sent_at?->toIso8601String(),
                 'error' => $recipient->error,
             ]);
@@ -117,6 +121,7 @@ class EmailController extends Controller
                 ->groupBy('status')
                 ->pluck('total', 'status'),
             'recipients' => $recipients,
+            'attachmentDownloads' => $analytics->attachmentDownloads($email),
             'filters' => ['search' => $filters['search'] ?? null, 'status' => $filters['status'] ?? null],
             'recipientStatuses' => array_map(
                 fn (RecipientStatus $status) => ['value' => $status->value, 'label' => $status->label()],

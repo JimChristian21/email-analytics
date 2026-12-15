@@ -89,6 +89,10 @@ Status legend: `[x]` done · `[ ]` pending
   names separated by `;` (the export's format, so export → edit → re-import works). Names match
   existing groups case-insensitively; missing groups are created in the import transaction.
   Membership is only added, never removed, and combines with the group chosen in the dialog.
+- 2026-12-16 — Email page shows downloads per attachment ("3 downloads · 2 recipients", from
+  `AnalyticsService::attachmentDownloads`) when the email was sent with click tracking on. The
+  recipients table splits "Clicks" into "Link clicks" and "Downloads" (`clicks_count` still
+  includes downloads, so overall click metrics are unchanged).
 
 ## Known limitations / possible next steps
 

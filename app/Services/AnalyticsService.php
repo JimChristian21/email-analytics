@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Enums\EmailEventType;
 use App\Enums\RecipientStatus;
 use App\Models\Email;
+use App\Models\EmailAttachment;
 use App\Models\EmailEvent;
 use App\Models\EmailRecipient;
 use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Engagement metrics.
@@ -46,6 +48,26 @@ class AnalyticsService
             EmailRecipient::query()->whereBetween('sent_at', [$from, $to]),
             $failed,
         );
+    }
+
+    /**
+     * Downloads per attachment of an email: total downloads and distinct
+     * recipients who downloaded. Downloads also count as clicks.
+     *
+     * @return Collection<int, array{downloads: int, recipients: int}>
+     */
+    public function attachmentDownloads(Email $email): Collection
+    {
+        return $email->attachments()
+            ->withCount([
+                'downloads',
+                'downloads as recipients_count' => fn (Builder $query) => $query->select(DB::raw('COUNT(DISTINCT email_recipient_id)')),
+            ])
+            ->get()
+            ->mapWithKeys(fn (EmailAttachment $file) => [$file->id => [
+                'downloads' => (int) $file->downloads_count,
+                'recipients' => (int) $file->recipients_count,
+            ]]);
     }
 
     /**
