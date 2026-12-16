@@ -91,6 +91,8 @@ export type EmailTemplate = {
     id: number;
     name: string;
     subject: string;
+    from_name?: string | null;
+    from_email?: string | null;
     html_body?: string;
     updated_at: string | null;
 };

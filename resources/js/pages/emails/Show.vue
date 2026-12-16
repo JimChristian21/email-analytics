@@ -58,6 +58,7 @@ type RecipientRow = {
 const props = defineProps<{
     email: Email;
     templateName: string | null;
+    sender: { name: string | null; email: string };
     audience: { contacts: number; groups: string[] };
     metrics: Metrics;
     statusCounts: Record<string, number>;
@@ -174,6 +175,12 @@ async function cancelSchedule(): Promise<void> {
             >· dispatched {{ formatDateTime(email.sent_at) }}</span
         >
         <span v-if="templateName">· template “{{ templateName }}”</span>
+        <span
+            >· from
+            <template v-if="sender.name">{{ sender.name }} &lt;</template
+            >{{ sender.email
+            }}<template v-if="sender.name">&gt;</template></span
+        >
         <Badge variant="outline">{{
             email.track_opens ? 'Opens tracked' : 'Opens not tracked'
         }}</Badge>

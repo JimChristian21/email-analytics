@@ -19,6 +19,8 @@ final readonly class EmailData
     public function __construct(
         public string $subject,
         public string $htmlBody,
+        public ?string $fromEmail = null,
+        public ?string $fromName = null,
         public ?int $templateId = null,
         public bool $isMarketing = true,
         public bool $trackOpens = true,

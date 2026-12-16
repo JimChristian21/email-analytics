@@ -88,7 +88,8 @@ resources/js/
   `EmailRequest::toData()`), never as a loose array.
 - Multipart updates (attachments) are sent as POST with `_method=put`.
 - Only `mail_settings` controls the sending mailer (`MailerFactory`); if no row
-  exists the `.env` mailer is used.
+  exists the `.env` mailer is used. The sender is per email: `Email::sender()`
+  (`HasSender`, also on templates) overrides the settings From; null = default.
 - Tests disable Vite (`withoutVite()` in `TestCase`) and use in-memory SQLite.
 - Demo data: `php artisan db:seed --class=DemoSeeder` (development only).
 

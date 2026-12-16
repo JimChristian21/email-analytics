@@ -14,12 +14,12 @@ class TestEmailSender
 {
     public function __construct(private readonly MailerFactory $mailers) {}
 
-    public function send(string $to, string $subject, string $html): void
+    public function send(string $to, string $subject, string $html, ?Address $sender = null): void
     {
         $settings = MailSetting::current();
 
         $this->mailers->make($settings)->send(
-            new RecipientMessage(new Address($to), '[Test] '.$subject, $html, $settings),
+            new RecipientMessage(new Address($to), '[Test] '.$subject, $html, $settings, sender: $sender),
         );
     }
 }

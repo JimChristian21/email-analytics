@@ -94,6 +94,7 @@ class SendRecipientEmail implements ShouldQueue
                     $rendered->trackedHtml,
                     $settings,
                     $rendered->unsubscribeUrl,
+                    $email->sender(),
                 ));
         } catch (Throwable $e) {
             // Release the claim so the queue retry can send it.

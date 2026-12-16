@@ -105,6 +105,11 @@ Status legend: `[x]` done · `[ ]` pending
 - 2026-12-16 — Document share links (`s/{token}`) for sharing outside email (WhatsApp, website):
   every open is counted anonymously (Documents page: "Share opens" + last open). Link-preview bots,
   crawlers, HEAD/resumed range requests and same-browser reloads within 30 minutes are not counted.
+- 2026-12-16 — Per-email sender: optional "From name" / "From email" on emails and templates
+  (empty = Mail settings sender). Choosing a template fills in its sender; the template's
+  "Send test" uses it; the email page shows who it was sent from. A custom sender gets replies
+  at its own address (the settings reply-to only applies to the default sender). The domain must
+  be verified with the provider (Resend), otherwise those sends fail.
 
 ## Known limitations / possible next steps
 

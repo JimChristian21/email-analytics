@@ -22,16 +22,30 @@ class RecipientMessage extends Mailable
         public readonly string $body,
         public readonly MailSetting $settings,
         public readonly ?string $unsubscribeUrl = null,
+        public readonly ?Address $sender = null,
     ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            from: new Address($this->settings->from_email, $this->settings->from_name),
+            from: $this->sender ?? new Address($this->settings->from_email, $this->settings->from_name),
             to: [$this->recipient],
-            replyTo: $this->settings->reply_to ? [new Address($this->settings->reply_to)] : [],
+            replyTo: $this->replyToAddresses(),
             subject: $this->subjectLine,
         );
+    }
+
+    /**
+     * The settings reply-to belongs to the default sender. An email with its
+     * own sender gets replies at that address.
+     *
+     * @return array<int, Address>
+     */
+    private function replyToAddresses(): array
+    {
+        return $this->sender === null && filled($this->settings->reply_to)
+            ? [new Address((string) $this->settings->reply_to)]
+            : [];
     }
 
     public function content(): Content

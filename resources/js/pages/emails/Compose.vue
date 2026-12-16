@@ -38,6 +38,8 @@ const props = defineProps<{
     values: {
         email_template_id: number | null;
         subject: string;
+        from_name: string | null;
+        from_email: string | null;
         html_body: string;
         is_marketing: boolean;
         track_opens: boolean;
@@ -47,8 +49,12 @@ const props = defineProps<{
         group_ids: number[];
     };
     templates: Required<
-        Pick<EmailTemplate, 'id' | 'name' | 'subject' | 'html_body'>
+        Pick<
+            EmailTemplate,
+            'id' | 'name' | 'subject' | 'from_name' | 'from_email' | 'html_body'
+        >
     >[];
+    defaultSender: { name: string; email: string };
     groups: ContactGroup[];
     variables: string[];
     attachmentRules: {
@@ -84,6 +90,8 @@ const form = useForm({
     intent: 'draft' as Intent,
     email_template_id: props.values.email_template_id,
     subject: props.values.subject,
+    from_name: props.values.from_name ?? '',
+    from_email: props.values.from_email ?? '',
     html_body: props.values.html_body,
     is_marketing: props.values.is_marketing,
     track_opens: props.values.track_opens,
@@ -119,7 +127,7 @@ async function applyTemplate(id: number | null | undefined): Promise<void> {
     if (form.html_body.trim() !== '' && form.html_body !== '<p></p>') {
         const confirmed = await confirm({
             title: `Use template "${template.name}"?`,
-            description: 'This replaces the current subject and body.',
+            description: 'This replaces the current sender, subject and body.',
             confirmText: 'Replace',
         });
 
@@ -130,6 +138,8 @@ async function applyTemplate(id: number | null | undefined): Promise<void> {
 
     form.email_template_id = template.id;
     form.subject = template.subject;
+    form.from_name = template.from_name ?? '';
+    form.from_email = template.from_email ?? '';
     form.html_body = template.html_body;
 }
 
@@ -194,6 +204,40 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
                             :options="templateOptions"
                             @update:model-value="applyTemplate"
                         />
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="grid gap-2">
+                            <Label for="from_name">From name</Label>
+                            <Input
+                                id="from_name"
+                                v-model="form.from_name"
+                                :placeholder="defaultSender.name"
+                                :aria-invalid="!!form.errors.from_name"
+                            />
+                            <InputError :message="form.errors.from_name" />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="from_email">From email</Label>
+                            <Input
+                                id="from_email"
+                                v-model="form.from_email"
+                                type="email"
+                                :placeholder="defaultSender.email"
+                                :aria-invalid="!!form.errors.from_email"
+                                aria-describedby="from_help"
+                            />
+                            <InputError :message="form.errors.from_email" />
+                        </div>
+                        <p
+                            id="from_help"
+                            class="text-xs text-muted-foreground sm:col-span-2"
+                        >
+                            Leave empty to send as
+                            {{ defaultSender.name }} &lt;{{
+                                defaultSender.email
+                            }}&gt; (Mail settings). The address's domain must be
+                            verified with your email provider.
+                        </p>
                     </div>
                     <div class="grid gap-2">
                         <Label for="subject">Subject</Label>

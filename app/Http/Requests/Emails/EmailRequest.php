@@ -45,6 +45,8 @@ class EmailRequest extends FormRequest
             'intent' => ['required', Rule::enum(EmailIntent::class)],
             'subject' => ['required', 'string', 'max:255', 'not_regex:/[\r\n]/'],
             'html_body' => ['required', 'string', 'max:512000'],
+            'from_name' => ['nullable', 'string', 'max:100', 'not_regex:/[\r\n]/'],
+            'from_email' => ['nullable', 'email:rfc', 'max:255'],
             'email_template_id' => ['nullable', 'integer', 'exists:email_templates,id'],
             'is_marketing' => ['boolean'],
             'track_opens' => ['boolean'],
@@ -86,6 +88,7 @@ class EmailRequest extends FormRequest
     {
         return [
             'subject.not_regex' => 'The subject may not contain line breaks.',
+            'from_name.not_regex' => 'The sender name may not contain line breaks.',
             'scheduled_at.after' => 'The scheduled time must be in the future.',
         ];
     }
@@ -102,6 +105,8 @@ class EmailRequest extends FormRequest
         return new EmailData(
             subject: $this->string('subject')->toString(),
             htmlBody: $this->string('html_body')->toString(),
+            fromEmail: $this->filled('from_email') ? $this->string('from_email')->trim()->toString() : null,
+            fromName: $this->filled('from_name') ? $this->string('from_name')->trim()->toString() : null,
             templateId: $this->filled('email_template_id') ? $this->integer('email_template_id') : null,
             isMarketing: $this->boolean('is_marketing', true),
             trackOpens: $this->boolean('track_opens', true),

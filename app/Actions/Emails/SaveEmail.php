@@ -24,6 +24,9 @@ class SaveEmail
                 'email_template_id' => $data->templateId,
                 'subject' => $data->subject,
                 'html_body' => $data->htmlBody,
+                // A name without an address would never be used.
+                'from_email' => $data->fromEmail,
+                'from_name' => $data->fromEmail !== null ? $data->fromName : null,
                 'is_marketing' => $data->isMarketing,
                 'track_opens' => $data->trackOpens,
                 'track_clicks' => $data->trackClicks,

@@ -20,6 +20,8 @@ class EmailTemplateResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'subject' => $this->subject,
+            'from_name' => $this->from_name,
+            'from_email' => $this->from_email,
             'html_body' => $this->whenHas('html_body'),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EmailStatus;
 use App\Enums\RecipientStatus;
+use App\Models\Concerns\HasSender;
 use Database\Factories\EmailFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -20,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $email_template_id
  * @property string $subject
  * @property string $html_body
+ * @property string|null $from_name
+ * @property string|null $from_email
  * @property EmailStatus $status
  * @property bool $is_marketing
  * @property bool $track_opens
@@ -30,13 +33,15 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable([
-    'email_template_id', 'subject', 'html_body', 'is_marketing',
+    'email_template_id', 'subject', 'from_name', 'from_email', 'html_body', 'is_marketing',
     'track_opens', 'track_clicks', 'scheduled_at',
 ])]
 class Email extends Model
 {
     /** @use HasFactory<EmailFactory> */
     use HasFactory;
+
+    use HasSender;
 
     protected $attributes = [
         'status' => 'draft',

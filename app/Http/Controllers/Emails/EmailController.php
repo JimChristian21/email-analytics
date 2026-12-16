@@ -59,6 +59,8 @@ class EmailController extends Controller
         return $this->form(null, [
             'email_template_id' => $template?->id,
             'subject' => $template->subject ?? '',
+            'from_name' => $template?->from_name,
+            'from_email' => $template?->from_email,
             'html_body' => $template->html_body ?? '',
             'is_marketing' => true,
             'track_opens' => $settings->track_opens,
@@ -114,6 +116,9 @@ class EmailController extends Controller
         return Inertia::render('emails/Show', [
             'email' => EmailResource::make($email)->resolve(),
             'templateName' => $email->template?->name,
+            'sender' => $email->sender() !== null
+                ? ['name' => $email->from_name, 'email' => (string) $email->from_email]
+                : $this->defaultSender(),
             'audience' => [
                 'contacts' => $email->contacts()->count(),
                 'groups' => $email->groups()->pluck('name'),
@@ -146,6 +151,8 @@ class EmailController extends Controller
         return $this->form($email, [
             'email_template_id' => $email->email_template_id,
             'subject' => $email->subject,
+            'from_name' => $email->from_name,
+            'from_email' => $email->from_email,
             'html_body' => $email->html_body,
             'is_marketing' => $email->is_marketing,
             'track_opens' => $email->track_opens,
@@ -204,6 +211,18 @@ class EmailController extends Controller
     }
 
     /**
+     * The Mail settings sender, shown when an email has no sender of its own.
+     *
+     * @return array{name: string, email: string}
+     */
+    private function defaultSender(): array
+    {
+        $settings = MailSetting::current();
+
+        return ['name' => $settings->from_name, 'email' => $settings->from_email];
+    }
+
+    /**
      * @param  array<string, mixed>  $values
      */
     private function form(?Email $email, array $values): Response
@@ -211,7 +230,8 @@ class EmailController extends Controller
         return Inertia::render('emails/Compose', [
             'email' => $email ? EmailResource::make($email)->resolve() : null,
             'values' => $values,
-            'templates' => EmailTemplate::query()->orderBy('name')->get(['id', 'name', 'subject', 'html_body']),
+            'templates' => EmailTemplate::query()->orderBy('name')->get(['id', 'name', 'subject', 'from_name', 'from_email', 'html_body']),
+            'defaultSender' => $this->defaultSender(),
             'groups' => ContactGroup::query()->withCount('contacts')->orderBy('name')->get(['id', 'name']),
             'variables' => TemplateRenderer::VARIABLES,
             'attachmentRules' => [

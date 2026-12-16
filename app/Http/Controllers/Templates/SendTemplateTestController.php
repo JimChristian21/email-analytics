@@ -22,6 +22,7 @@ class SendTemplateTestController extends Controller
                 $to,
                 $renderer->renderSubject($template->subject, $variables),
                 $renderer->renderHtml($template->html_body, $variables),
+                $template->sender(),
             );
         } catch (Throwable $e) {
             report($e);

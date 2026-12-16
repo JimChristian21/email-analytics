@@ -42,6 +42,8 @@ const previewVersion = ref(0);
 const form = useForm({
     name: props.template?.name ?? '',
     subject: props.template?.subject ?? '',
+    from_name: props.template?.from_name ?? '',
+    from_email: props.template?.from_email ?? '',
     html_body: props.template?.html_body ?? '<p>Hi {{first_name}},</p><p></p>',
 });
 
@@ -127,6 +129,30 @@ async function remove(): Promise<void> {
                     />
                     <InputError :message="form.errors.subject" />
                 </div>
+                <div class="grid gap-2">
+                    <Label for="from_name">From name (optional)</Label>
+                    <Input id="from_name" v-model="form.from_name" />
+                    <InputError :message="form.errors.from_name" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="from_email">From email (optional)</Label>
+                    <Input
+                        id="from_email"
+                        v-model="form.from_email"
+                        type="email"
+                        aria-describedby="from_help"
+                    />
+                    <InputError :message="form.errors.from_email" />
+                </div>
+                <p
+                    id="from_help"
+                    class="text-xs text-muted-foreground md:col-span-2"
+                >
+                    Emails started from this template are sent from this
+                    address. Leave empty to use the sender from Mail settings.
+                    The address's domain must be verified with your email
+                    provider.
+                </p>
             </CardContent>
         </Card>
 
