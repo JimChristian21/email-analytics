@@ -34,6 +34,8 @@ Route::redirect('/', '/dashboard')->name('home');
 Route::middleware('throttle:tracking')->group(function () {
     Route::get('t/o/{token}', [TrackingController::class, 'open'])->name('tracking.open');
     Route::get('t/c/{token}/{link}', [TrackingController::class, 'click'])->name('tracking.click');
+    Route::get('t/so/{token}', [TrackingController::class, 'sharedOpen'])->name('tracking.shared.open');
+    Route::get('t/sc/{token}/{link}', [TrackingController::class, 'sharedClick'])->name('tracking.shared.click');
     Route::get('t/d/{token}/{attachment}', [TrackingController::class, 'download'])->whereNumber('attachment')->name('tracking.download');
     Route::get('f/{token}', DocumentViewController::class)->where('token', '[A-Za-z0-9]{40}')->name('documents.view');
     Route::get('s/{token}', DocumentShareController::class)->where('token', '[A-Za-z0-9]{40}')->name('documents.share');

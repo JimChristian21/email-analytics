@@ -366,7 +366,7 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
                             <span class="block text-xs text-muted-foreground">
                                 {{
                                     shared
-                                        ? 'One email with To, CC and BCC (max 50 addresses). Not tracked per person.'
+                                        ? 'One email with To, CC and BCC (max 50 addresses). Opens and clicks are counted in total, not per person.'
                                         : 'Off: everyone gets their own tracked email.'
                                 }}
                             </span>
@@ -432,25 +432,17 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
                         class="flex items-center justify-between gap-4 font-normal"
                     >
                         Track opens
-                        <Switch
-                            :model-value="form.track_opens && !shared"
-                            :disabled="shared"
-                            @update:model-value="form.track_opens = $event"
-                        />
+                        <Switch v-model="form.track_opens" />
                     </Label>
                     <Label
                         class="flex items-center justify-between gap-4 font-normal"
                     >
                         Track link clicks
-                        <Switch
-                            :model-value="form.track_clicks && !shared"
-                            :disabled="shared"
-                            @update:model-value="form.track_clicks = $event"
-                        />
+                        <Switch v-model="form.track_clicks" />
                     </Label>
                     <p v-if="shared" class="text-xs text-muted-foreground">
-                        Emails where recipients see each other are not tracked:
-                        one shared copy can't tell who opened or clicked.
+                        Everyone gets the same copy, so opens and clicks are
+                        counted for the email as a whole, not per person.
                     </p>
                     <Label
                         class="flex items-center justify-between gap-4 font-normal"

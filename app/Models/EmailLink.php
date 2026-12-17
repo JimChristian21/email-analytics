@@ -49,4 +49,14 @@ class EmailLink extends Model
     {
         return $this->hasMany(EmailEvent::class);
     }
+
+    /**
+     * Clicks on this link in a shared email.
+     *
+     * @return HasMany<SharedEmailEvent, $this>
+     */
+    public function sharedEvents(): HasMany
+    {
+        return $this->hasMany(SharedEmailEvent::class, 'email_link_id');
+    }
 }

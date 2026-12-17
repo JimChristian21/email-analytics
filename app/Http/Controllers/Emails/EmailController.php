@@ -126,6 +126,7 @@ class EmailController extends Controller
                 : $this->defaultSender(),
             'audience' => $this->audienceSummary($email),
             'metrics' => $analytics->forEmail($email),
+            'sharedEngagement' => $email->isShared() ? $analytics->sharedEngagement($email) : null,
             'statusCounts' => $email->recipients()
                 ->toBase()
                 ->selectRaw('status, COUNT(*) as total')

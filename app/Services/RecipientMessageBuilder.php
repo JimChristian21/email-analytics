@@ -48,9 +48,10 @@ class RecipientMessageBuilder
 
     /**
      * The one message of a shared (To/CC/BCC) email. Nobody's details fill
-     * the variables, so they render empty. Not tracked; a marketing email
-     * asks for unsubscribe requests by reply, as one link can't tell
-     * recipients apart. Attachments are not allowed on shared emails.
+     * the variables, so they render empty. Tracking, when on, counts opens
+     * and clicks for the email as a whole. A marketing email asks for
+     * unsubscribe requests by reply, as one link can't tell recipients
+     * apart. Attachments are not allowed on shared emails.
      */
     public function buildShared(Email $email): RenderedEmail
     {
@@ -65,7 +66,7 @@ class RecipientMessageBuilder
         return new RenderedEmail(
             subject: $this->renderer->renderSubject($email->subject, $variables),
             html: $html,
-            trackedHtml: $html,
+            trackedHtml: $this->tracking->injectShared($html, $email),
             unsubscribeUrl: null,
         );
     }

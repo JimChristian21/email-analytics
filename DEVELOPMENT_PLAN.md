@@ -118,12 +118,17 @@ Status legend: `[x]` done · `[ ]` pending
   addressed To/CC/BCC (`delivery_mode = shared`, roles on the `contact_email`/`contact_group_email`
   pivots and on `email_recipients.role`). `DispatchEmail` resolves recipients per role (a contact in
   several fields keeps To > CC > BCC) and queues one `SendSharedEmail`, which claims all pending
-  recipients and sends at most once. Not tracked (tracking is forced off), variables render empty,
+  recipients and sends at most once. Variables render empty,
   no attachments (link a Document), at most 50 addresses (Resend's per-email cap). Marketing shared
   emails ask for unsubscribe by reply (`List-Unsubscribe: mailto:`). Webhooks update every recipient
   of the message, narrowed to the addresses the event names; a bounce/complaint that can't be pinned
   to one address is recorded but changes no status and suppresses no one. Intended for the small
   YDN groups; individual tracked emails stay the default.
+- 2026-12-17 — Shared email tracking: a shared email's one copy carries an email-level token
+  (`emails.tracking_token`) for its pixel (`t/so/{token}`) and links (`t/sc/{token}/{link}`, only to
+  the email's stored `email_links`). Opens and clicks go to `shared_email_events`, totals only (no
+  one can be told apart), shown on the email page with clicks per link. Per-recipient counters and
+  the dashboard/analytics totals do not include them.
 
 ## Known limitations / possible next steps
 

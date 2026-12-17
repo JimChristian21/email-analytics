@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Enums\EmailEventType;
+use App\Models\Email;
 use App\Models\EmailAttachment;
 use App\Models\EmailEvent;
 use App\Models\EmailLink;
 use App\Models\EmailRecipient;
+use App\Models\SharedEmailEvent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -51,6 +53,31 @@ class EngagementRecorder
             EmailRecipient::query()->whereKey($recipient->id)->increment('clicks_count');
             EmailRecipient::query()->whereKey($recipient->id)->whereNull('first_clicked_at')->update(['first_clicked_at' => now()]);
         });
+    }
+
+    /**
+     * Shared emails: one copy for everyone, so the open belongs to the email.
+     */
+    public function recordSharedOpen(Email $email, Request $request): void
+    {
+        $this->sharedEvent($email, EmailEventType::Opened, $request);
+    }
+
+    public function recordSharedClick(Email $email, EmailLink $link, Request $request): void
+    {
+        $this->sharedEvent($email, EmailEventType::Clicked, $request, $link);
+    }
+
+    private function sharedEvent(Email $email, EmailEventType $type, Request $request, ?EmailLink $link = null): void
+    {
+        SharedEmailEvent::query()->create([
+            'email_id' => $email->id,
+            'email_link_id' => $link?->id,
+            'type' => $type,
+            'ip_address' => $request->ip(),
+            'user_agent' => Str::limit((string) $request->userAgent(), 500, ''),
+            'occurred_at' => now(),
+        ]);
     }
 
     public function unsubscribe(EmailRecipient $recipient, Request $request): void

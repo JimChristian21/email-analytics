@@ -12,6 +12,7 @@ use App\Models\EmailRecipient;
 use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -74,6 +75,44 @@ class AnalyticsService
                 'recipients' => (int) $link->getAttribute('recipients_count'),
             ])
             ->values();
+    }
+
+    /**
+     * Opens and clicks of a shared email, for the email as a whole (one copy
+     * went to everyone, so nobody can be told apart), with clicks per link.
+     *
+     * @return array{opens: int, clicks: int, last_activity_at: string|null, links: array<int, array{url: string, document: string|null, clicks: int}>}
+     */
+    public function sharedEngagement(Email $email): array
+    {
+        $counts = $email->sharedEvents()
+            ->toBase()
+            ->selectRaw('type, COUNT(*) as total')
+            ->groupBy('type')
+            ->pluck('total', 'type');
+
+        $links = $email->links()
+            ->with('document:id,name')
+            ->withCount(['sharedEvents as clicks_count' => fn (Builder $query) => $query->where('type', EmailEventType::Clicked)])
+            ->orderByDesc('clicks_count')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (EmailLink $link) => [
+                'url' => $link->url,
+                'document' => $link->document?->name,
+                'clicks' => (int) $link->getAttribute('clicks_count'),
+            ])
+            ->values()
+            ->all();
+
+        $last = $email->sharedEvents()->max('occurred_at');
+
+        return [
+            'opens' => (int) ($counts[EmailEventType::Opened->value] ?? 0),
+            'clicks' => (int) ($counts[EmailEventType::Clicked->value] ?? 0),
+            'last_activity_at' => $last !== null ? Carbon::parse((string) $last)->toIso8601String() : null,
+            'links' => $links,
+        ];
     }
 
     /**

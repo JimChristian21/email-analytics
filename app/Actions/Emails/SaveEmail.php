@@ -32,9 +32,8 @@ class SaveEmail
                 'from_email' => $data->fromEmail,
                 'from_name' => $data->fromEmail !== null ? $data->fromName : null,
                 'is_marketing' => $data->isMarketing,
-                // One shared copy cannot tell recipients apart, so it is never tracked.
-                'track_opens' => ! $shared && $data->trackOpens,
-                'track_clicks' => ! $shared && $data->trackClicks,
+                'track_opens' => $data->trackOpens,
+                'track_clicks' => $data->trackClicks,
                 'copy_to' => $data->copyTo,
                 'scheduled_at' => $intent === EmailIntent::Schedule ? $data->scheduledAt : null,
             ]);

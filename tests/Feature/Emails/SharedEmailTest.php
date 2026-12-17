@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\DeliveryMode;
+use App\Enums\EmailEventType;
 use App\Enums\EmailStatus;
 use App\Enums\RecipientRole;
 use App\Enums\RecipientStatus;
@@ -11,6 +12,7 @@ use App\Models\Contact;
 use App\Models\ContactGroup;
 use App\Models\Email;
 use App\Models\EmailRecipient;
+use App\Models\SharedEmailEvent;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Support\Facades\Mail;
@@ -64,13 +66,12 @@ test('a shared email is one message addressed To, CC and BCC', function () {
 
     $email = Email::sole();
     expect($email->delivery_mode)->toBe(DeliveryMode::Shared)
-        ->and($email->track_opens)->toBeFalse()
-        ->and($email->track_clicks)->toBeFalse()
+        ->and($email->tracking_token)->toHaveLength(64)
         ->and($email->status)->toBe(EmailStatus::Sent);
 
     // One shared message plus the sender's own copy.
     Mail::assertSentCount(2);
-    Mail::assertSent(SharedMessage::class, function (SharedMessage $mail) use ($toContacts, $cc, $bcc) {
+    Mail::assertSent(SharedMessage::class, function (SharedMessage $mail) use ($toContacts, $cc, $bcc, $email) {
         $envelope = $mail->envelope();
 
         return addressList($envelope->to) === $toContacts->pluck('email')->sort()->values()->all()
@@ -78,10 +79,12 @@ test('a shared email is one message addressed To, CC and BCC', function () {
             && addressList($envelope->bcc) === [$bcc->email]
             && $envelope->from?->address === 'info@ydnpowerfiles.com'
             && $mail->subjectLine === 'Buyer Alert'
-            && str_contains($mail->body, 'href="https://example.com/doc"')
             && str_contains($mail->body, 'reply with &ldquo;unsubscribe&rdquo;')
+            // One pixel and one set of links for everyone, keyed by the email.
+            && str_contains($mail->body, '/t/so/'.$email->tracking_token)
+            && str_contains($mail->body, '/t/sc/'.$email->tracking_token.'/')
+            && ! str_contains($mail->body, 'href="https://example.com/doc"')
             && ! str_contains($mail->body, '/t/o/')
-            && ! str_contains($mail->body, '/t/c/')
             && $mail->headers()->text['List-Unsubscribe'] === '<mailto:info@ydnpowerfiles.com?subject=unsubscribe>';
     });
     Mail::assertSent(RecipientMessage::class, fn (RecipientMessage $mail) => $mail->hasTo($this->user->email)
@@ -206,4 +209,58 @@ test('the edit form returns recipients per field', function () {
             ->where('values.bcc_group_ids', [$group->id])
             ->where('values.group_ids', [])
             ->etc());
+});
+
+test('opens and clicks of a shared email are counted for the email as a whole', function () {
+    $to = Contact::factory()->create();
+
+    $this->post(route('emails.store'), sharedPayload(['contact_ids' => [$to->id]]))->assertSessionHasNoErrors();
+
+    $email = Email::sole();
+    $link = $email->links()->sole();
+
+    $this->get(route('tracking.shared.open', ['token' => $email->tracking_token]))->assertOk()->assertHeader('Content-Type', 'image/gif');
+    $this->get(route('tracking.shared.open', ['token' => $email->tracking_token]))->assertOk();
+    $this->get(route('tracking.shared.click', ['token' => $email->tracking_token, 'link' => $link->token]))
+        ->assertRedirect('https://example.com/doc');
+
+    expect(SharedEmailEvent::where('type', EmailEventType::Opened)->count())->toBe(2)
+        ->and(SharedEmailEvent::where('type', EmailEventType::Clicked)->sole()->email_link_id)->toBe($link->id)
+        // Per-recipient stats stay untouched: nobody can be told apart.
+        ->and(EmailRecipient::sole()->opens_count)->toBe(0)
+        ->and(EmailRecipient::sole()->clicks_count)->toBe(0);
+
+    $this->get(route('emails.show', $email))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('sharedEngagement.opens', 2)
+            ->where('sharedEngagement.clicks', 1)
+            ->where('sharedEngagement.links.0.url', 'https://example.com/doc')
+            ->where('sharedEngagement.links.0.clicks', 1)
+            ->etc());
+});
+
+test('shared tracking links only redirect to the email\'s own stored links', function () {
+    $to = Contact::factory()->create();
+    $this->post(route('emails.store'), sharedPayload(['contact_ids' => [$to->id]]))->assertSessionHasNoErrors();
+    $email = Email::sole();
+
+    $this->get(route('tracking.shared.click', ['token' => $email->tracking_token, 'link' => str_repeat('x', 40)]))->assertNotFound();
+    $this->get(route('tracking.shared.click', ['token' => str_repeat('y', 64), 'link' => $email->links()->sole()->token]))->assertNotFound();
+    $this->get(route('tracking.shared.open', ['token' => str_repeat('y', 64)]))->assertOk();
+
+    expect(SharedEmailEvent::count())->toBe(0);
+});
+
+test('a shared email sent without tracking has no pixel or tracked links', function () {
+    $to = Contact::factory()->create();
+
+    $this->post(route('emails.store'), sharedPayload([
+        'contact_ids' => [$to->id],
+        'track_opens' => false,
+        'track_clicks' => false,
+    ]))->assertSessionHasNoErrors();
+
+    expect(Email::sole()->tracking_token)->toBeNull();
+    Mail::assertSent(SharedMessage::class, fn (SharedMessage $mail) => str_contains($mail->body, 'href="https://example.com/doc"')
+        && ! str_contains($mail->body, '/t/s'));
 });

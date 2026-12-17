@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tracking;
 
 use App\Http\Controllers\Controller;
+use App\Models\Email;
 use App\Models\EmailAttachment;
 use App\Models\EmailLink;
 use App\Models\EmailRecipient;
@@ -35,6 +36,54 @@ class TrackingController extends Controller
             $this->recorder->recordOpen($recipient, $request);
         }
 
+        return $this->pixel();
+    }
+
+    /**
+     * The pixel of a shared email: counts an open for the email as a whole.
+     */
+    public function sharedOpen(Request $request, string $token): Response
+    {
+        $email = $this->sharedEmail($token);
+
+        if ($email !== null && $email->track_opens) {
+            $this->recorder->recordSharedOpen($email, $request);
+        }
+
+        return $this->pixel();
+    }
+
+    /**
+     * A link in a shared email: counts a click for the email as a whole and
+     * redirects only to a URL stored for that email.
+     */
+    public function sharedClick(Request $request, string $token, string $link): RedirectResponse
+    {
+        $email = $this->sharedEmail($token);
+        abort_if($email === null, 404);
+
+        $emailLink = EmailLink::query()
+            ->where('email_id', $email->id)
+            ->where('token', $link)
+            ->firstOrFail();
+
+        if ($email->track_clicks) {
+            $this->recorder->recordSharedClick($email, $emailLink, $request);
+        }
+
+        return redirect()->away($emailLink->url);
+    }
+
+    private function sharedEmail(string $token): ?Email
+    {
+        return Email::query()
+            ->where('tracking_token', $token)
+            ->whereNotNull('sent_at')
+            ->first();
+    }
+
+    private function pixel(): Response
+    {
         return new Response((string) base64_decode(self::PIXEL), 200, [
             'Content-Type' => 'image/gif',
             'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',

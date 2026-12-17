@@ -18,7 +18,13 @@ import SearchInput from '@/components/SearchInput.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import {
     Table,
     TableBody,
@@ -63,6 +69,13 @@ const props = defineProps<{
     /** Keyed by header field: to, and cc/bcc when used. */
     audience: Record<string, { contacts: number; groups: string[] }>;
     metrics: Metrics;
+    /** Shared emails only: engagement of the one copy everyone received. */
+    sharedEngagement: {
+        opens: number;
+        clicks: number;
+        last_activity_at: string | null;
+        links: { url: string; document: string | null; clicks: number }[];
+    } | null;
     statusCounts: Record<string, number>;
     recipients: SimplePaginated<RecipientRow>;
     attachmentDownloads: Record<
@@ -197,7 +210,88 @@ async function cancelSchedule(): Promise<void> {
     </div>
 
     <template v-if="dispatched">
-        <MetricsGrid :metrics="metrics" />
+        <Card v-if="sharedEngagement">
+            <CardHeader>
+                <CardTitle>Engagement (all recipients together)</CardTitle>
+                <CardDescription>
+                    Everyone received the same copy, so opens and clicks are
+                    totals for the email, not per person. Opens are approximate:
+                    some mail apps load images automatically.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="space-y-4">
+                <p
+                    v-if="!email.track_opens && !email.track_clicks"
+                    class="text-sm text-muted-foreground"
+                >
+                    This email was sent without tracking.
+                </p>
+                <dl v-else class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                    <div>
+                        <dt class="text-sm text-muted-foreground">Opens</dt>
+                        <dd class="text-2xl font-semibold tabular-nums">
+                            {{
+                                email.track_opens
+                                    ? formatNumber(sharedEngagement.opens)
+                                    : '—'
+                            }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-sm text-muted-foreground">Clicks</dt>
+                        <dd class="text-2xl font-semibold tabular-nums">
+                            {{
+                                email.track_clicks
+                                    ? formatNumber(sharedEngagement.clicks)
+                                    : '—'
+                            }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-sm text-muted-foreground">
+                            Last activity
+                        </dt>
+                        <dd class="text-sm">
+                            {{
+                                sharedEngagement.last_activity_at
+                                    ? formatDateTime(
+                                          sharedEngagement.last_activity_at,
+                                      )
+                                    : 'None yet'
+                            }}
+                        </dd>
+                    </div>
+                </dl>
+                <ul
+                    v-if="email.track_clicks && sharedEngagement.links.length"
+                    class="divide-y rounded-md border text-sm"
+                    aria-label="Clicks per link"
+                >
+                    <li
+                        v-for="link in sharedEngagement.links"
+                        :key="link.url"
+                        class="flex items-center gap-3 px-3 py-2"
+                    >
+                        <FileText
+                            v-if="link.document"
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span class="min-w-0 truncate">
+                            {{ link.document ?? link.url }}
+                        </span>
+                        <span
+                            class="ml-auto shrink-0 text-muted-foreground tabular-nums"
+                        >
+                            {{ formatNumber(link.clicks) }} click{{
+                                link.clicks === 1 ? '' : 's'
+                            }}
+                        </span>
+                    </li>
+                </ul>
+            </CardContent>
+        </Card>
+        <MetricsGrid v-else :metrics="metrics" />
 
         <div
             class="flex flex-wrap gap-2 text-sm"
@@ -333,9 +427,15 @@ async function cancelSchedule(): Promise<void> {
                         <TableHead>Recipient</TableHead>
                         <TableHead v-if="shared">Field</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead class="text-right">Opens</TableHead>
-                        <TableHead class="text-right">Link clicks</TableHead>
-                        <TableHead class="text-right">Files opened</TableHead>
+                        <template v-if="!shared">
+                            <TableHead class="text-right">Opens</TableHead>
+                            <TableHead class="text-right"
+                                >Link clicks</TableHead
+                            >
+                            <TableHead class="text-right"
+                                >Files opened</TableHead
+                            >
+                        </template>
                         <TableHead class="hidden md:table-cell">Sent</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -374,15 +474,17 @@ async function cancelSchedule(): Promise<void> {
                                 :label="recipient.status_label"
                             />
                         </TableCell>
-                        <TableCell class="text-right tabular-nums">{{
-                            recipient.opens_count
-                        }}</TableCell>
-                        <TableCell class="text-right tabular-nums">{{
-                            recipient.link_clicks_count
-                        }}</TableCell>
-                        <TableCell class="text-right tabular-nums">{{
-                            recipient.files_count
-                        }}</TableCell>
+                        <template v-if="!shared">
+                            <TableCell class="text-right tabular-nums">{{
+                                recipient.opens_count
+                            }}</TableCell>
+                            <TableCell class="text-right tabular-nums">{{
+                                recipient.link_clicks_count
+                            }}</TableCell>
+                            <TableCell class="text-right tabular-nums">{{
+                                recipient.files_count
+                            }}</TableCell>
+                        </template>
                         <TableCell class="hidden md:table-cell">{{
                             formatDateTime(recipient.sent_at)
                         }}</TableCell>

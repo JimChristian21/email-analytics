@@ -77,7 +77,9 @@ resources/js/
    `SendEmailCopy` at dispatch: untracked, not a recipient, no analytics.
    **Shared emails** (`delivery_mode = shared`): one message To/CC/BCC sent by
    `SendSharedEmail` (`SharedMessage` mailable); roles live on the selection
-   pivots and `email_recipients.role`. Untracked, no attachments, max 50
+   pivots and `email_recipients.role`. Tracked in total only: one email-level
+   `tracking_token` (`tracking.shared.open`/`tracking.shared.click`) records
+   `shared_email_events`, never per-recipient counters. No attachments, max 50
    addresses, unsubscribe by reply. All recipients share one
    `provider_message_id`; `ProcessResendWebhook` handles that.
 5. Status semantics: `sent` = accepted by SMTP/API. `delivered`/`bounced` only

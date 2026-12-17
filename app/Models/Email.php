@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string $subject
  * @property string $html_body
  * @property DeliveryMode $delivery_mode
+ * @property string|null $tracking_token
  * @property string|null $from_name
  * @property string|null $from_email
  * @property EmailStatus $status
@@ -108,6 +110,28 @@ class Email extends Model
     public function links(): HasMany
     {
         return $this->hasMany(EmailLink::class);
+    }
+
+    /**
+     * Opens and clicks of a shared email, for the email as a whole.
+     *
+     * @return HasMany<SharedEmailEvent, $this>
+     */
+    public function sharedEvents(): HasMany
+    {
+        return $this->hasMany(SharedEmailEvent::class);
+    }
+
+    /**
+     * The token of a shared email's tracking pixel and links, created once.
+     */
+    public function ensureTrackingToken(): string
+    {
+        if ($this->tracking_token === null) {
+            $this->forceFill(['tracking_token' => Str::random(64)])->save();
+        }
+
+        return (string) $this->tracking_token;
     }
 
     /**

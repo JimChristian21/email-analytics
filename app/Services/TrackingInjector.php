@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Document;
+use App\Models\Email;
 use App\Models\EmailLink;
 use App\Models\EmailRecipient;
+use Closure;
 use Illuminate\Support\Str;
 
 /**
@@ -17,41 +19,65 @@ class TrackingInjector
     public function inject(string $html, EmailRecipient $recipient, bool $trackOpens, bool $trackClicks): string
     {
         if ($trackClicks) {
-            $html = $this->rewriteLinks($html, $recipient);
+            $html = $this->rewriteLinks($html, $recipient->email_id, fn (EmailLink $link) => route('tracking.click', ['token' => $recipient->token, 'link' => $link->token]));
         }
 
         if ($trackOpens) {
-            $html = $this->appendPixel($html, $recipient);
+            $html = $this->appendPixel($html, route('tracking.open', ['token' => $recipient->token]));
         }
 
         return $html;
     }
 
-    private function rewriteLinks(string $html, EmailRecipient $recipient): string
+    /**
+     * Tracking for a shared email: one pixel and one set of links for
+     * everyone, keyed by the email's own token.
+     */
+    public function injectShared(string $html, Email $email): string
+    {
+        if (! $email->track_opens && ! $email->track_clicks) {
+            return $html;
+        }
+
+        $token = $email->ensureTrackingToken();
+
+        if ($email->track_clicks) {
+            $html = $this->rewriteLinks($html, $email->id, fn (EmailLink $link) => route('tracking.shared.click', ['token' => $token, 'link' => $link->token]));
+        }
+
+        if ($email->track_opens) {
+            $html = $this->appendPixel($html, route('tracking.shared.open', ['token' => $token]));
+        }
+
+        return $html;
+    }
+
+    /**
+     * @param  Closure(EmailLink): string  $trackedUrl
+     */
+    private function rewriteLinks(string $html, int $emailId, Closure $trackedUrl): string
     {
         /** @var array<string, EmailLink> $links */
         $links = [];
 
-        return (string) preg_replace_callback(self::ANCHOR_HREF, function (array $match) use ($recipient, &$links): string {
+        return (string) preg_replace_callback(self::ANCHOR_HREF, function (array $match) use ($emailId, $trackedUrl, &$links): string {
             $url = html_entity_decode(trim($match[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
             if (! $this->isTrackable($url)) {
                 return $match[0];
             }
 
-            $links[$url] ??= $this->linkFor($recipient->email_id, $url);
+            $links[$url] ??= $this->linkFor($emailId, $url);
 
-            $trackedUrl = route('tracking.click', ['token' => $recipient->token, 'link' => $links[$url]->token]);
-
-            return $match[1].$match[2].e($trackedUrl).$match[2];
+            return $match[1].$match[2].e($trackedUrl($links[$url])).$match[2];
         }, $html);
     }
 
-    private function appendPixel(string $html, EmailRecipient $recipient): string
+    private function appendPixel(string $html, string $pixelUrl): string
     {
         $pixel = sprintf(
             '<img src="%s" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;" />',
-            e(route('tracking.open', ['token' => $recipient->token])),
+            e($pixelUrl),
         );
 
         $position = strripos($html, '</body>');
