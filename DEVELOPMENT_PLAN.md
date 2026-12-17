@@ -130,6 +130,15 @@ Status legend: `[x]` done · `[ ]` pending
   one can be told apart), shown on the email page with clicks per link. Per-recipient counters and
   the dashboard/analytics totals do not include them.
 
+- 2026-12-17 — Link domains (`LINK_DOMAINS`, `config/links.php`, `LinkDomains`): an email sent from
+  an address at a configured sender domain (e.g. info@xtrastock.ca) shows recipients only that
+  brand's link domain (e.g. go.xtrastock.ca) for images, tracking, documents and unsubscribe. The
+  outgoing copy is rewritten from APP_URL (individual, shared, copy and test sends); the stored copy
+  keeps APP_URL. `RestrictLinkDomains` lets a link domain serve only `t/`, `f/`, `s/`,
+  `unsubscribe/` and `email-assets/` (its root redirects to the brand's website), and tracked
+  redirects to app URLs stay on the link domain. Needs DNS + a Forge domain alias and TLS
+  certificate for the host before it is configured.
+
 ## Known limitations / possible next steps
 
 - Attachment download links stop working if the email is deleted or `APP_URL` changes

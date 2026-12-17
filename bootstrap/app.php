@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RestrictLinkDomains;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -21,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Called by mail clients (RFC 8058 one-click) and Resend, which cannot
         // send CSRF tokens. Both are authenticated by opaque tokens/signatures.
         $middleware->validateCsrfTokens(except: ['unsubscribe/*', 'webhooks/*']);
+
+        // Before sessions and auth: link domains never reach the private app.
+        $middleware->prepend(RestrictLinkDomains::class);
 
         $middleware->web(append: [
             HandleAppearance::class,

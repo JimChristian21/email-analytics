@@ -8,6 +8,7 @@ use App\Models\EmailAttachment;
 use App\Models\EmailLink;
 use App\Models\EmailRecipient;
 use App\Services\EngagementRecorder;
+use App\Services\LinkDomains;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,7 +23,10 @@ class TrackingController extends Controller
     /** 1x1 transparent GIF. */
     private const string PIXEL = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-    public function __construct(private readonly EngagementRecorder $recorder) {}
+    public function __construct(
+        private readonly EngagementRecorder $recorder,
+        private readonly LinkDomains $links,
+    ) {}
 
     /**
      * Always returns the pixel, even for unknown tokens, so the endpoint
@@ -71,7 +75,7 @@ class TrackingController extends Controller
             $this->recorder->recordSharedClick($email, $emailLink, $request);
         }
 
-        return redirect()->away($emailLink->url);
+        return redirect()->away($this->links->forRequest($emailLink->url, $request));
     }
 
     private function sharedEmail(string $token): ?Email
@@ -107,7 +111,7 @@ class TrackingController extends Controller
 
         $this->recorder->recordClick($recipient, $emailLink, $request);
 
-        return redirect()->away($emailLink->url);
+        return redirect()->away($this->links->forRequest($emailLink->url, $request));
     }
 
     /**

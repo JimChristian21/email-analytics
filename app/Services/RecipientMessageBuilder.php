@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Email;
 use App\Models\EmailAttachment;
 use App\Models\EmailRecipient;
+use App\Models\MailSetting;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
@@ -17,6 +18,7 @@ class RecipientMessageBuilder
     public function __construct(
         private readonly TemplateRenderer $renderer,
         private readonly TrackingInjector $tracking,
+        private readonly LinkDomains $links,
     ) {}
 
     public function build(Email $email, EmailRecipient $recipient): RenderedEmail
@@ -38,11 +40,13 @@ class RecipientMessageBuilder
             $sendable = $this->appendBlock($sendable, $footer);
         }
 
+        $base = $this->linkBase($email);
+
         return new RenderedEmail(
             subject: $this->renderer->renderSubject($email->subject, $variables),
             html: $html,
-            trackedHtml: $this->tracking->inject($sendable, $recipient, $email->track_opens, $email->track_clicks),
-            unsubscribeUrl: $unsubscribeUrl,
+            trackedHtml: $this->links->rewrite($this->tracking->inject($sendable, $recipient, $email->track_opens, $email->track_clicks), $base),
+            unsubscribeUrl: $unsubscribeUrl !== null ? $this->links->rewrite($unsubscribeUrl, $base) : null,
         );
     }
 
@@ -66,7 +70,7 @@ class RecipientMessageBuilder
         return new RenderedEmail(
             subject: $this->renderer->renderSubject($email->subject, $variables),
             html: $html,
-            trackedHtml: $this->tracking->injectShared($html, $email),
+            trackedHtml: $this->links->rewrite($this->tracking->injectShared($html, $email), $this->linkBase($email)),
             unsubscribeUrl: null,
         );
     }
@@ -83,7 +87,15 @@ class RecipientMessageBuilder
 
         $html = $this->appendBlock($this->asDocument($email->html_body), $this->attachmentList($email->attachments));
 
-        return $this->appendBlock($html, $note);
+        return $this->links->rewrite($this->appendBlock($html, $note), $this->linkBase($email));
+    }
+
+    /**
+     * The sending address decides the domain of every URL in the sent copy.
+     */
+    private function linkBase(Email $email): ?string
+    {
+        return $this->links->baseFor($email->from_email ?? MailSetting::current()->from_email);
     }
 
     /**

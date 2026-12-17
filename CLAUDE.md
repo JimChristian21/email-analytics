@@ -82,6 +82,11 @@ resources/js/
    `shared_email_events`, never per-recipient counters. No attachments, max 50
    addresses, unsubscribe by reply. All recipients share one
    `provider_message_id`; `ProcessResendWebhook` handles that.
+   **Link domains** (`LINK_DOMAINS`): emails from a configured sender domain
+   have every URL in the _sent_ copy rewritten from APP_URL to that brand's
+   host by `LinkDomains` (in `RecipientMessageBuilder` and `TestEmailSender`);
+   build URLs with `route()`/APP_URL as usual. `RestrictLinkDomains` keeps
+   link hosts to public token routes only.
 5. Status semantics: `sent` = accepted by SMTP/API. `delivered`/`bounced` only
    from verified provider webhooks (Resend). Opens are _not_ proof of reading.
 
