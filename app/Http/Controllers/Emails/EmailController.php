@@ -65,6 +65,7 @@ class EmailController extends Controller
             'is_marketing' => true,
             'track_opens' => $settings->track_opens,
             'track_clicks' => $settings->track_clicks,
+            'send_copy' => false,
             'scheduled_at' => null,
             'contacts' => [],
             'group_ids' => [],
@@ -157,6 +158,7 @@ class EmailController extends Controller
             'is_marketing' => $email->is_marketing,
             'track_opens' => $email->track_opens,
             'track_clicks' => $email->track_clicks,
+            'send_copy' => $email->copy_to !== null,
             'scheduled_at' => $email->scheduled_at?->toIso8601String(),
             'contacts' => $email->contacts->map(fn (Contact $contact) => [
                 'id' => $contact->id,

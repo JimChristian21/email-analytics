@@ -30,6 +30,7 @@ class SaveEmail
                 'is_marketing' => $data->isMarketing,
                 'track_opens' => $data->trackOpens,
                 'track_clicks' => $data->trackClicks,
+                'copy_to' => $data->copyTo,
                 'scheduled_at' => $intent === EmailIntent::Schedule ? $data->scheduledAt : null,
             ]);
             $email->status = $intent === EmailIntent::Schedule ? EmailStatus::Scheduled : EmailStatus::Draft;

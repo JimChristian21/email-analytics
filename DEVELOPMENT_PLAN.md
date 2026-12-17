@@ -110,6 +110,10 @@ Status legend: `[x]` done · `[ ]` pending
   "Send test" uses it; the email page shows who it was sent from. A custom sender gets replies
   at its own address (the settings reply-to only applies to the default sender). The domain must
   be verified with the provider (Resend), otherwise those sends fail.
+- 2026-12-17 — "Send me a copy" (compose → Options): one copy of the campaign to the signed-in
+  user when it is dispatched (also for scheduled emails), from the same sender, subject "[Copy] …".
+  Variables stay visible, attachments are named only, nothing is tracked and the copy is not a
+  recipient, so analytics are unaffected. No CC/BCC: every recipient gets an individual email.
 
 ## Known limitations / possible next steps
 

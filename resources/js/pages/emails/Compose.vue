@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { CalendarClock, Save, Send } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AttachmentInput from '@/components/emails/AttachmentInput.vue';
@@ -44,6 +44,7 @@ const props = defineProps<{
         is_marketing: boolean;
         track_opens: boolean;
         track_clicks: boolean;
+        send_copy: boolean;
         scheduled_at: string | null;
         contacts: ContactOption[];
         group_ids: number[];
@@ -69,6 +70,8 @@ defineOptions({
 });
 
 const { confirm } = useConfirm();
+const page = usePage();
+const userEmail = computed(() => page.props.auth.user.email);
 
 /** ISO string -> value for <input type="datetime-local"> in the user's timezone. */
 function toLocalInput(iso: string | null): string {
@@ -96,6 +99,7 @@ const form = useForm({
     is_marketing: props.values.is_marketing,
     track_opens: props.values.track_opens,
     track_clicks: props.values.track_clicks,
+    send_copy: props.values.send_copy,
     scheduled_at: toLocalInput(props.values.scheduled_at),
     group_ids: [...props.values.group_ids],
     attachments: [] as File[],
@@ -351,6 +355,18 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
                     >
                         Track link clicks
                         <Switch v-model="form.track_clicks" />
+                    </Label>
+                    <Label
+                        class="flex items-center justify-between gap-4 font-normal"
+                    >
+                        <span>
+                            Send me a copy
+                            <span class="block text-xs text-muted-foreground">
+                                One untracked copy to {{ userEmail }} when it is
+                                sent
+                            </span>
+                        </span>
+                        <Switch v-model="form.send_copy" />
                     </Label>
                 </CardContent>
             </Card>

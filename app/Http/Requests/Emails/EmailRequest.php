@@ -51,6 +51,7 @@ class EmailRequest extends FormRequest
             'is_marketing' => ['boolean'],
             'track_opens' => ['boolean'],
             'track_clicks' => ['boolean'],
+            'send_copy' => ['boolean'],
             'scheduled_at' => ['exclude_unless:intent,schedule', 'required', 'date', 'after:now'],
             'contact_ids' => ['array', 'max:5000'],
             'contact_ids.*' => ['integer', 'distinct', 'exists:contacts,id'],
@@ -111,6 +112,8 @@ class EmailRequest extends FormRequest
             isMarketing: $this->boolean('is_marketing', true),
             trackOpens: $this->boolean('track_opens', true),
             trackClicks: $this->boolean('track_clicks', true),
+            // The copy always goes to the signed-in user, never to an address from the form.
+            copyTo: $this->boolean('send_copy') ? $this->user()?->email : null,
             scheduledAt: is_string($scheduledAt) ? CarbonImmutable::parse($scheduledAt) : null,
             contactIds: $this->integers('contact_ids'),
             groupIds: $this->integers('group_ids'),

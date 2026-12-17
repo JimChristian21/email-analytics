@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property bool $is_marketing
  * @property bool $track_opens
  * @property bool $track_clicks
+ * @property string|null $copy_to
  * @property Carbon|null $scheduled_at
  * @property Carbon|null $sent_at
  * @property Carbon|null $created_at
@@ -34,7 +35,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'email_template_id', 'subject', 'from_name', 'from_email', 'html_body', 'is_marketing',
-    'track_opens', 'track_clicks', 'scheduled_at',
+    'track_opens', 'track_clicks', 'copy_to', 'scheduled_at',
 ])]
 class Email extends Model
 {

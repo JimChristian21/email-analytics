@@ -25,6 +25,7 @@ final readonly class EmailData
         public bool $isMarketing = true,
         public bool $trackOpens = true,
         public bool $trackClicks = true,
+        public ?string $copyTo = null,
         public ?CarbonImmutable $scheduledAt = null,
         public array $contactIds = [],
         public array $groupIds = [],

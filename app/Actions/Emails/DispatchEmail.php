@@ -4,6 +4,7 @@ namespace App\Actions\Emails;
 
 use App\Enums\EmailStatus;
 use App\Enums\RecipientStatus;
+use App\Jobs\SendEmailCopy;
 use App\Jobs\SendRecipientEmail;
 use App\Models\Contact;
 use App\Models\Email;
@@ -45,6 +46,10 @@ class DispatchEmail
 
         // Dispatched after commit so workers always see the recipient rows.
         $pendingIds->each(fn (int $id) => SendRecipientEmail::dispatch($id));
+
+        if (filled($email->copy_to)) {
+            SendEmailCopy::dispatch($email->id, $pendingIds->count());
+        }
 
         $email->refresh()->markSentIfComplete();
 

@@ -47,6 +47,21 @@ class RecipientMessageBuilder
     }
 
     /**
+     * The sender's own copy: the body as written (variables are left visible),
+     * attachments named but not linked, no tracking and no unsubscribe link.
+     */
+    public function buildCopy(Email $email, int $recipientCount): string
+    {
+        $note = '<p style="margin:24px 0 0;padding:12px 16px;border-top:1px solid #e5e7eb;font-family:Arial,sans-serif;font-size:12px;color:#6b7280;">'
+            .'Your copy of this email, sent to '.number_format($recipientCount).' '.e(Str::plural('recipient', $recipientCount)).'. '
+            .'Variables such as {{first_name}} are filled in for each recipient. This copy is not tracked.</p>';
+
+        $html = $this->appendBlock($this->asDocument($email->html_body), $this->attachmentList($email->attachments));
+
+        return $this->appendBlock($html, $note);
+    }
+
+    /**
      * @param  Collection<int, EmailAttachment>  $attachments
      */
     private function attachmentList(Collection $attachments, ?EmailRecipient $recipient = null): string

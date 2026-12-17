@@ -73,6 +73,8 @@ resources/js/
    bots/link previews, HEAD, resumed ranges and same-browser reloads within
    30 min are not counted). A share link pasted into an email is stored as
    the plain link, so a recipient's view is never also a share open.
+   "Send me a copy" (`emails.copy_to`, always the signed-in user) queues one
+   `SendEmailCopy` at dispatch: untracked, not a recipient, no analytics.
 5. Status semantics: `sent` = accepted by SMTP/API. `delivered`/`bounced` only
    from verified provider webhooks (Resend). Opens are _not_ proof of reading.
 
