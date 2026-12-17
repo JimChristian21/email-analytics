@@ -22,6 +22,7 @@ class EmailResource extends JsonResource
             'subject' => $this->subject,
             'status' => $this->status,
             'status_label' => $this->status->label(),
+            'delivery_mode' => $this->delivery_mode,
             'is_marketing' => $this->is_marketing,
             'track_opens' => $this->track_opens,
             'track_clicks' => $this->track_clicks,

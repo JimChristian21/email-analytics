@@ -75,6 +75,11 @@ resources/js/
    the plain link, so a recipient's view is never also a share open.
    "Send me a copy" (`emails.copy_to`, always the signed-in user) queues one
    `SendEmailCopy` at dispatch: untracked, not a recipient, no analytics.
+   **Shared emails** (`delivery_mode = shared`): one message To/CC/BCC sent by
+   `SendSharedEmail` (`SharedMessage` mailable); roles live on the selection
+   pivots and `email_recipients.role`. Untracked, no attachments, max 50
+   addresses, unsubscribe by reply. All recipients share one
+   `provider_message_id`; `ProcessResendWebhook` handles that.
 5. Status semantics: `sent` = accepted by SMTP/API. `delivered`/`bounced` only
    from verified provider webhooks (Resend). Opens are _not_ proof of reading.
 

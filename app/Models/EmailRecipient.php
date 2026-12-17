@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\RecipientRole;
 use App\Enums\RecipientStatus;
 use Database\Factories\EmailRecipientFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -21,6 +22,7 @@ use Illuminate\Support\Str;
  * @property string|null $name
  * @property string $token
  * @property RecipientStatus $status
+ * @property RecipientRole $role
  * @property string|null $rendered_subject
  * @property string|null $rendered_html
  * @property string|null $provider_message_id
@@ -36,7 +38,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['email_id', 'contact_id', 'email', 'name', 'token', 'status'])]
+#[Fillable(['email_id', 'contact_id', 'email', 'name', 'token', 'status', 'role'])]
 #[Hidden(['token'])]
 class EmailRecipient extends Model
 {
@@ -100,6 +102,7 @@ class EmailRecipient extends Model
     {
         return [
             'status' => RecipientStatus::class,
+            'role' => RecipientRole::class,
             'opens_count' => 'integer',
             'clicks_count' => 'integer',
             'sent_at' => 'datetime',

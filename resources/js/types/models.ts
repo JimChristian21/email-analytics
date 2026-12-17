@@ -142,11 +142,14 @@ export type DailyPoint = {
 
 export type DateRange = { from: string; to: string };
 
+export type DeliveryMode = 'individual' | 'shared';
+
 export type Email = {
     id: number;
     subject: string;
     status: EmailStatus;
     status_label: string;
+    delivery_mode: DeliveryMode;
     is_marketing: boolean;
     track_opens: boolean;
     track_clicks: boolean;

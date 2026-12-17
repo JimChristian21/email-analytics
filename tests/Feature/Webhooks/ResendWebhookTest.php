@@ -121,3 +121,45 @@ test('unrelated event types and unknown emails are acknowledged without changes'
 
     expect(EmailEvent::count())->toBe(0);
 });
+
+describe('shared emails (one message, several recipients)', function () {
+    beforeEach(function () {
+        $this->others = collect(['b@example.com', 'c@example.com'])->map(fn (string $address) => EmailRecipient::factory()->sent()
+            ->for(Contact::factory()->create(['email' => $address]))
+            ->create([
+                'email_id' => $this->recipient->email_id,
+                'email' => $address,
+                'provider_message_id' => 'resend-email-id-1',
+            ]));
+    });
+
+    test('a delivery confirms every recipient of the message', function () {
+        resendWebhook(resendEvent('email.delivered'))->assertJson(['status' => 'processed']);
+
+        expect(EmailRecipient::where('status', RecipientStatus::Delivered)->count())->toBe(3)
+            ->and(EmailEvent::where('provider', 'resend')->count())->toBe(3);
+    });
+
+    test('a bounce naming one address only affects that recipient', function () {
+        resendWebhook(resendEvent('email.bounced', ['to' => ['B@example.com']]))->assertJson(['status' => 'processed']);
+
+        expect(EmailRecipient::where('email', 'b@example.com')->sole()->status)->toBe(RecipientStatus::Bounced)
+            ->and(Contact::where('email', 'b@example.com')->sole()->status())->toBe(ContactStatus::Suppressed)
+            ->and($this->recipient->fresh()->status)->toBe(RecipientStatus::Sent);
+    });
+
+    test('a bounce that names no single recipient suppresses no one', function () {
+        resendWebhook(resendEvent('email.bounced', ['to' => ['nobody@example.com']]))->assertJson(['status' => 'processed']);
+
+        expect(EmailRecipient::where('status', RecipientStatus::Bounced)->exists())->toBeFalse()
+            ->and(Contact::whereNotNull('suppressed_at')->exists())->toBeFalse()
+            ->and(EmailEvent::where('provider', 'resend')->count())->toBe(3);
+    });
+
+    test('a redelivered webhook for a shared message is ignored', function () {
+        resendWebhook(resendEvent('email.delivered'), 'msg_shared');
+        resendWebhook(resendEvent('email.delivered'), 'msg_shared')->assertJson(['status' => 'duplicate']);
+
+        expect(EmailEvent::where('provider', 'resend')->count())->toBe(3);
+    });
+});

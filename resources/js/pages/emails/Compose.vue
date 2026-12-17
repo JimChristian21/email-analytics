@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -27,6 +28,7 @@ import { index, show, store, update } from '@/routes/emails';
 import type {
     ContactGroup,
     ContactOption,
+    DeliveryMode,
     Email,
     EmailTemplate,
 } from '@/types';
@@ -46,8 +48,13 @@ const props = defineProps<{
         track_clicks: boolean;
         send_copy: boolean;
         scheduled_at: string | null;
+        delivery_mode: DeliveryMode;
         contacts: ContactOption[];
         group_ids: number[];
+        cc_contacts: ContactOption[];
+        cc_group_ids: number[];
+        bcc_contacts: ContactOption[];
+        bcc_group_ids: number[];
     };
     templates: Required<
         Pick<
@@ -86,6 +93,8 @@ function toLocalInput(iso: string | null): string {
 }
 
 const selectedContacts = ref<ContactOption[]>([...props.values.contacts]);
+const ccContacts = ref<ContactOption[]>([...props.values.cc_contacts]);
+const bccContacts = ref<ContactOption[]>([...props.values.bcc_contacts]);
 const pending = ref<Intent | null>(null);
 const tab = ref<'write' | 'preview'>('write');
 
@@ -101,7 +110,10 @@ const form = useForm({
     track_clicks: props.values.track_clicks,
     send_copy: props.values.send_copy,
     scheduled_at: toLocalInput(props.values.scheduled_at),
+    delivery_mode: props.values.delivery_mode,
     group_ids: [...props.values.group_ids],
+    cc_group_ids: [...props.values.cc_group_ids],
+    bcc_group_ids: [...props.values.bcc_group_ids],
     attachments: [] as File[],
     remove_attachment_ids: [] as number[],
 });
@@ -115,8 +127,24 @@ const templateOptions = computed(() =>
     props.templates.map((t) => ({ value: t.id, label: t.name })),
 );
 
+/** One email addressed To/CC/BCC, so recipients see each other. */
+const shared = computed({
+    get: () => form.delivery_mode === 'shared',
+    set: (value: boolean) => {
+        form.delivery_mode = value ? 'shared' : 'individual';
+    },
+});
+
 const recipientCount = computed(
-    () => selectedContacts.value.length + form.group_ids.length,
+    () =>
+        selectedContacts.value.length +
+        form.group_ids.length +
+        (shared.value
+            ? ccContacts.value.length +
+              form.cc_group_ids.length +
+              bccContacts.value.length +
+              form.bcc_group_ids.length
+            : 0),
 );
 
 async function applyTemplate(id: number | null | undefined): Promise<void> {
@@ -151,7 +179,9 @@ async function submit(intent: Intent): Promise<void> {
     if (intent === 'send') {
         const confirmed = await confirm({
             title: 'Send this email now?',
-            description: `It will be queued for ${recipientCount.value === 1 ? 'the selected recipient' : 'all selected contacts and groups'}. This cannot be undone.`,
+            description: shared.value
+                ? 'One email goes to everyone in To, CC and BCC. Recipients see the To and CC addresses. This cannot be undone.'
+                : `It will be queued for ${recipientCount.value === 1 ? 'the selected recipient' : 'all selected contacts and groups'}. This cannot be undone.`,
             confirmText: 'Send now',
         });
 
@@ -166,6 +196,10 @@ async function submit(intent: Intent): Promise<void> {
         ...data,
         intent,
         contact_ids: selectedContacts.value.map((c) => c.id),
+        cc_contact_ids: shared.value ? ccContacts.value.map((c) => c.id) : [],
+        bcc_contact_ids: shared.value ? bccContacts.value.map((c) => c.id) : [],
+        cc_group_ids: shared.value ? data.cc_group_ids : [],
+        bcc_group_ids: shared.value ? data.bcc_group_ids : [],
         scheduled_at:
             intent === 'schedule' && data.scheduled_at
                 ? new Date(data.scheduled_at).toISOString()
@@ -285,7 +319,11 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
             <Card>
                 <CardHeader>
                     <CardTitle>Attachments</CardTitle>
-                    <CardDescription>
+                    <CardDescription v-if="shared">
+                        Not available when recipients see each other. Link a PDF
+                        from the Documents library in the body instead.
+                    </CardDescription>
+                    <CardDescription v-else>
                         Sent as download links in the email, not as attached
                         files. With click tracking on, each download is recorded
                         as a click.
@@ -293,6 +331,7 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
                 </CardHeader>
                 <CardContent>
                     <AttachmentInput
+                        v-if="!shared || email?.attachments?.length"
                         v-model:files="form.attachments"
                         v-model:removed="form.remove_attachment_ids"
                         :existing="email?.attachments ?? []"
@@ -318,12 +357,53 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
                         groups.</CardDescription
                     >
                 </CardHeader>
-                <CardContent>
+                <CardContent class="space-y-6">
+                    <Label
+                        class="flex items-center justify-between gap-4 font-normal"
+                    >
+                        <span>
+                            Recipients see each other
+                            <span class="block text-xs text-muted-foreground">
+                                {{
+                                    shared
+                                        ? 'One email with To, CC and BCC (max 50 addresses). Not tracked per person.'
+                                        : 'Off: everyone gets their own tracked email.'
+                                }}
+                            </span>
+                        </span>
+                        <Switch v-model="shared" />
+                    </Label>
                     <RecipientPicker
                         v-model:contacts="selectedContacts"
                         v-model:group-ids="form.group_ids"
                         :groups="groups"
+                        :id-prefix="shared ? 'to' : 'recipient'"
+                        :label="shared ? 'To' : ''"
                     />
+                    <template v-if="shared">
+                        <Separator />
+                        <RecipientPicker
+                            v-model:contacts="ccContacts"
+                            v-model:group-ids="form.cc_group_ids"
+                            :groups="groups"
+                            id-prefix="cc"
+                            label="CC"
+                        />
+                        <Separator />
+                        <RecipientPicker
+                            v-model:contacts="bccContacts"
+                            v-model:group-ids="form.bcc_group_ids"
+                            :groups="groups"
+                            id-prefix="bcc"
+                            label="BCC"
+                        />
+                        <p class="text-xs text-muted-foreground">
+                            Everyone sees the To and CC addresses; BCC stays
+                            hidden. A contact picked twice is sent once, in the
+                            most visible field. Unsubscribed and suppressed
+                            contacts are skipped.
+                        </p>
+                    </template>
                     <InputError :message="allErrors.recipients" />
                 </CardContent>
             </Card>
@@ -339,7 +419,11 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
                         <span>
                             Marketing email
                             <span class="block text-xs text-muted-foreground">
-                                Adds an unsubscribe link and header
+                                {{
+                                    shared
+                                        ? 'Adds a line asking to reply “unsubscribe”'
+                                        : 'Adds an unsubscribe link and header'
+                                }}
                             </span>
                         </span>
                         <Switch v-model="form.is_marketing" />
@@ -348,14 +432,26 @@ const minSchedule = toLocalInput(new Date(Date.now() + 60_000).toISOString());
                         class="flex items-center justify-between gap-4 font-normal"
                     >
                         Track opens
-                        <Switch v-model="form.track_opens" />
+                        <Switch
+                            :model-value="form.track_opens && !shared"
+                            :disabled="shared"
+                            @update:model-value="form.track_opens = $event"
+                        />
                     </Label>
                     <Label
                         class="flex items-center justify-between gap-4 font-normal"
                     >
                         Track link clicks
-                        <Switch v-model="form.track_clicks" />
+                        <Switch
+                            :model-value="form.track_clicks && !shared"
+                            :disabled="shared"
+                            @update:model-value="form.track_clicks = $event"
+                        />
                     </Label>
+                    <p v-if="shared" class="text-xs text-muted-foreground">
+                        Emails where recipients see each other are not tracked:
+                        one shared copy can't tell who opened or clicked.
+                    </p>
                     <Label
                         class="flex items-center justify-between gap-4 font-normal"
                     >

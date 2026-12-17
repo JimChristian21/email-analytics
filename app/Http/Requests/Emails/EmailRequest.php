@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Emails;
 
 use App\Actions\Emails\EmailData;
+use App\Enums\DeliveryMode;
 use App\Enums\EmailIntent;
+use App\Models\Contact;
 use App\Models\Email;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -17,6 +19,9 @@ class EmailRequest extends FormRequest
     public const int MAX_ATTACHMENT_KB = 10_240;
 
     public const int MAX_TOTAL_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+    /** Resend accepts at most 50 addresses (To + CC + BCC) on one email. */
+    public const int MAX_SHARED_RECIPIENTS = 50;
 
     /** @var array<int, string> */
     public const array ATTACHMENT_EXTENSIONS = [
@@ -57,6 +62,15 @@ class EmailRequest extends FormRequest
             'contact_ids.*' => ['integer', 'distinct', 'exists:contacts,id'],
             'group_ids' => ['array'],
             'group_ids.*' => ['integer', 'distinct', 'exists:contact_groups,id'],
+            'delivery_mode' => ['nullable', Rule::enum(DeliveryMode::class)],
+            'cc_contact_ids' => ['array', 'max:'.self::MAX_SHARED_RECIPIENTS],
+            'cc_contact_ids.*' => ['integer', 'distinct', 'exists:contacts,id'],
+            'cc_group_ids' => ['array'],
+            'cc_group_ids.*' => ['integer', 'distinct', 'exists:contact_groups,id'],
+            'bcc_contact_ids' => ['array', 'max:'.self::MAX_SHARED_RECIPIENTS],
+            'bcc_contact_ids.*' => ['integer', 'distinct', 'exists:contacts,id'],
+            'bcc_group_ids' => ['array'],
+            'bcc_group_ids.*' => ['integer', 'distinct', 'exists:contact_groups,id'],
             'attachments' => ['array', 'max:10'],
             'attachments.*' => ['file', 'max:'.self::MAX_ATTACHMENT_KB, 'extensions:'.$extensions, 'mimes:'.$extensions],
             'remove_attachment_ids' => ['array'],
@@ -72,7 +86,13 @@ class EmailRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 if ($this->intent() !== EmailIntent::Draft && empty($this->input('contact_ids')) && empty($this->input('group_ids'))) {
-                    $validator->errors()->add('recipients', 'Choose at least one contact or group.');
+                    $validator->errors()->add('recipients', $this->isShared()
+                        ? 'Choose at least one To contact or group.'
+                        : 'Choose at least one contact or group.');
+                }
+
+                if ($this->isShared()) {
+                    $this->validateShared($validator);
                 }
 
                 if ($this->totalAttachmentBytes() > self::MAX_TOTAL_ATTACHMENT_BYTES) {
@@ -92,6 +112,16 @@ class EmailRequest extends FormRequest
             'from_name.not_regex' => 'The sender name may not contain line breaks.',
             'scheduled_at.after' => 'The scheduled time must be in the future.',
         ];
+    }
+
+    public function deliveryMode(): DeliveryMode
+    {
+        return DeliveryMode::tryFrom($this->string('delivery_mode')->toString()) ?? DeliveryMode::Individual;
+    }
+
+    public function isShared(): bool
+    {
+        return $this->deliveryMode() === DeliveryMode::Shared;
     }
 
     public function intent(): EmailIntent
@@ -117,9 +147,51 @@ class EmailRequest extends FormRequest
             scheduledAt: is_string($scheduledAt) ? CarbonImmutable::parse($scheduledAt) : null,
             contactIds: $this->integers('contact_ids'),
             groupIds: $this->integers('group_ids'),
+            deliveryMode: $this->deliveryMode(),
+            ccContactIds: $this->integers('cc_contact_ids'),
+            ccGroupIds: $this->integers('cc_group_ids'),
+            bccContactIds: $this->integers('bcc_contact_ids'),
+            bccGroupIds: $this->integers('bcc_group_ids'),
             removeAttachmentIds: $this->integers('remove_attachment_ids'),
             attachments: $this->uploadedAttachments(),
         );
+    }
+
+    /**
+     * A shared email is one message: files can't be tracked downloads for a
+     * single recipient, and the provider caps the number of addresses.
+     */
+    private function validateShared(Validator $validator): void
+    {
+        if ($this->uploadedAttachments() !== [] || $this->keptAttachmentCount() > 0) {
+            $validator->errors()->add('attachments', 'Emails where recipients see each other cannot have attachments. Link a document from the Documents library instead.');
+        }
+
+        $contactIds = [...$this->integers('contact_ids'), ...$this->integers('cc_contact_ids'), ...$this->integers('bcc_contact_ids')];
+        $groupIds = [...$this->integers('group_ids'), ...$this->integers('cc_group_ids'), ...$this->integers('bcc_group_ids')];
+
+        if ($contactIds === [] && $groupIds === []) {
+            return;
+        }
+
+        $total = Contact::query()
+            ->where(fn ($query) => $query
+                ->whereKey($contactIds)
+                ->orWhereHas('groups', fn ($groups) => $groups->whereKey($groupIds)))
+            ->count();
+
+        if ($total > self::MAX_SHARED_RECIPIENTS) {
+            $validator->errors()->add('recipients', 'An email where recipients see each other can have at most '.self::MAX_SHARED_RECIPIENTS." addresses in To, CC and BCC together ({$total} selected).");
+        }
+    }
+
+    private function keptAttachmentCount(): int
+    {
+        $email = $this->route('email');
+
+        return $email instanceof Email
+            ? $email->attachments()->whereKeyNot((array) $this->input('remove_attachment_ids', []))->count()
+            : 0;
     }
 
     /**

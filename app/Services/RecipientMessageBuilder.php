@@ -47,6 +47,30 @@ class RecipientMessageBuilder
     }
 
     /**
+     * The one message of a shared (To/CC/BCC) email. Nobody's details fill
+     * the variables, so they render empty. Not tracked; a marketing email
+     * asks for unsubscribe requests by reply, as one link can't tell
+     * recipients apart. Attachments are not allowed on shared emails.
+     */
+    public function buildShared(Email $email): RenderedEmail
+    {
+        $variables = array_fill_keys(TemplateRenderer::VARIABLES, '');
+        $html = $this->asDocument($this->renderer->renderHtml($email->html_body, $variables));
+
+        if ($email->is_marketing) {
+            $html = $this->appendBlock($html, '<p style="margin-top:32px;font-family:Arial,sans-serif;font-size:12px;color:#6b7280;">'
+                .'To stop receiving these emails, reply with &ldquo;unsubscribe&rdquo;.</p>');
+        }
+
+        return new RenderedEmail(
+            subject: $this->renderer->renderSubject($email->subject, $variables),
+            html: $html,
+            trackedHtml: $html,
+            unsubscribeUrl: null,
+        );
+    }
+
+    /**
      * The sender's own copy: the body as written (variables are left visible),
      * attachments named but not linked, no tracking and no unsubscribe link.
      */

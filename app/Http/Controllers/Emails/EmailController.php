@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Emails;
 
 use App\Actions\Emails\DispatchEmail;
 use App\Actions\Emails\SaveEmail;
+use App\Enums\DeliveryMode;
 use App\Enums\EmailIntent;
 use App\Enums\EmailStatus;
+use App\Enums\RecipientRole;
 use App\Enums\RecipientStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Emails\EmailRequest;
@@ -18,6 +20,7 @@ use App\Models\EmailTemplate;
 use App\Models\MailSetting;
 use App\Services\AnalyticsService;
 use App\Services\TemplateRenderer;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -67,8 +70,8 @@ class EmailController extends Controller
             'track_clicks' => $settings->track_clicks,
             'send_copy' => false,
             'scheduled_at' => null,
-            'contacts' => [],
-            'group_ids' => [],
+            'delivery_mode' => DeliveryMode::Individual->value,
+            ...$this->emptyAudience(),
         ]);
     }
 
@@ -103,6 +106,7 @@ class EmailController extends Controller
                 'name' => $recipient->name,
                 'status' => $recipient->status,
                 'status_label' => $recipient->status->label(),
+                'role' => $recipient->role->label(),
                 'opens_count' => $recipient->opens_count,
                 'clicks_count' => $recipient->clicks_count,
                 // clicks_count includes files opened; split them for the table.
@@ -120,10 +124,7 @@ class EmailController extends Controller
             'sender' => $email->sender() !== null
                 ? ['name' => $email->from_name, 'email' => (string) $email->from_email]
                 : $this->defaultSender(),
-            'audience' => [
-                'contacts' => $email->contacts()->count(),
-                'groups' => $email->groups()->pluck('name'),
-            ],
+            'audience' => $this->audienceSummary($email),
             'metrics' => $analytics->forEmail($email),
             'statusCounts' => $email->recipients()
                 ->toBase()
@@ -147,7 +148,7 @@ class EmailController extends Controller
             return to_route('emails.show', $email);
         }
 
-        $email->load(['contacts:id,email,first_name,last_name,unsubscribed_at,suppressed_at', 'attachments']);
+        $email->load(['contacts:id,email,first_name,last_name,unsubscribed_at,suppressed_at', 'groups:id', 'attachments']);
 
         return $this->form($email, [
             'email_template_id' => $email->email_template_id,
@@ -160,13 +161,8 @@ class EmailController extends Controller
             'track_clicks' => $email->track_clicks,
             'send_copy' => $email->copy_to !== null,
             'scheduled_at' => $email->scheduled_at?->toIso8601String(),
-            'contacts' => $email->contacts->map(fn (Contact $contact) => [
-                'id' => $contact->id,
-                'email' => $contact->email,
-                'full_name' => $contact->full_name,
-                'can_receive' => $contact->canReceiveEmail(),
-            ])->values(),
-            'group_ids' => $email->groups()->pluck('contact_groups.id'),
+            'delivery_mode' => $email->delivery_mode->value,
+            ...$this->audienceValues($email),
         ]);
     }
 
@@ -210,6 +206,83 @@ class EmailController extends Controller
         $this->toast('Draft saved.');
 
         return to_route('emails.edit', $email);
+    }
+
+    /**
+     * Compose values for a new email: no recipients in any field.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    private function emptyAudience(): array
+    {
+        return [
+            'contacts' => [], 'group_ids' => [],
+            'cc_contacts' => [], 'cc_group_ids' => [],
+            'bcc_contacts' => [], 'bcc_group_ids' => [],
+        ];
+    }
+
+    /**
+     * Compose values for the selected contacts and groups, split by header
+     * role ("contacts"/"group_ids" are the To field).
+     *
+     * @return array<string, mixed>
+     */
+    private function audienceValues(Email $email): array
+    {
+        $values = [];
+
+        foreach (RecipientRole::cases() as $role) {
+            $prefix = $role === RecipientRole::To ? '' : $role->value.'_';
+
+            $values[$prefix.'contacts'] = $email->contacts
+                ->filter(fn (Contact $contact) => $this->pivotRole($contact) === $role)
+                ->map(fn (Contact $contact) => [
+                    'id' => $contact->id,
+                    'email' => $contact->email,
+                    'full_name' => $contact->full_name,
+                    'can_receive' => $contact->canReceiveEmail(),
+                ])->values();
+            $values[$prefix.'group_ids'] = $email->groups
+                ->filter(fn (ContactGroup $group) => $this->pivotRole($group) === $role)
+                ->pluck('id')
+                ->values();
+        }
+
+        return $values;
+    }
+
+    /**
+     * Selected contacts and groups per header role, for the email page.
+     *
+     * @return array<string, array{contacts: int, groups: array<int, string>}>
+     */
+    private function audienceSummary(Email $email): array
+    {
+        $email->loadMissing(['contacts:id', 'groups:id,name']);
+        $summary = [];
+
+        foreach (RecipientRole::cases() as $role) {
+            $groups = $email->groups->filter(fn (ContactGroup $group) => $this->pivotRole($group) === $role);
+            $contacts = $email->contacts->filter(fn (Contact $contact) => $this->pivotRole($contact) === $role);
+
+            if ($role === RecipientRole::To || $groups->isNotEmpty() || $contacts->isNotEmpty()) {
+                $summary[$role->value] = [
+                    'contacts' => $contacts->count(),
+                    'groups' => $groups->pluck('name')->values()->all(),
+                ];
+            }
+        }
+
+        return $summary;
+    }
+
+    private function pivotRole(Contact|ContactGroup $model): RecipientRole
+    {
+        $pivot = $model->getRelationValue('pivot');
+        $role = $pivot instanceof Pivot ? $pivot->getAttribute('role') : null;
+
+        return RecipientRole::tryFrom(is_string($role) ? $role : '') ?? RecipientRole::To;
     }
 
     /**

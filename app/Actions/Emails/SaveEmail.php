@@ -2,8 +2,10 @@
 
 namespace App\Actions\Emails;
 
+use App\Enums\DeliveryMode;
 use App\Enums\EmailIntent;
 use App\Enums\EmailStatus;
+use App\Enums\RecipientRole;
 use App\Models\Email;
 use App\Models\EmailAttachment;
 use Illuminate\Http\UploadedFile;
@@ -19,31 +21,64 @@ class SaveEmail
     {
         return DB::transaction(function () use ($email, $intent, $data): Email {
             $email ??= new Email;
+            $shared = $data->deliveryMode === DeliveryMode::Shared;
 
             $email->fill([
                 'email_template_id' => $data->templateId,
                 'subject' => $data->subject,
                 'html_body' => $data->htmlBody,
+                'delivery_mode' => $data->deliveryMode,
                 // A name without an address would never be used.
                 'from_email' => $data->fromEmail,
                 'from_name' => $data->fromEmail !== null ? $data->fromName : null,
                 'is_marketing' => $data->isMarketing,
-                'track_opens' => $data->trackOpens,
-                'track_clicks' => $data->trackClicks,
+                // One shared copy cannot tell recipients apart, so it is never tracked.
+                'track_opens' => ! $shared && $data->trackOpens,
+                'track_clicks' => ! $shared && $data->trackClicks,
                 'copy_to' => $data->copyTo,
                 'scheduled_at' => $intent === EmailIntent::Schedule ? $data->scheduledAt : null,
             ]);
             $email->status = $intent === EmailIntent::Schedule ? EmailStatus::Scheduled : EmailStatus::Draft;
             $email->save();
 
-            $email->contacts()->sync($data->contactIds);
-            $email->groups()->sync($data->groupIds);
+            $email->contacts()->sync($this->withRoles(
+                $data->contactIds,
+                $shared ? $data->ccContactIds : [],
+                $shared ? $data->bccContactIds : [],
+            ));
+            $email->groups()->sync($this->withRoles(
+                $data->groupIds,
+                $shared ? $data->ccGroupIds : [],
+                $shared ? $data->bccGroupIds : [],
+            ));
 
             $this->removeAttachments($email, $data->removeAttachmentIds);
             $this->storeAttachments($email, $data->attachments);
 
             return $email;
         });
+    }
+
+    /**
+     * Pivot rows keyed by id. An id chosen in several fields keeps the most
+     * visible one: To, then CC, then BCC.
+     *
+     * @param  array<int, int>  $to
+     * @param  array<int, int>  $cc
+     * @param  array<int, int>  $bcc
+     * @return array<int, array{role: string}>
+     */
+    private function withRoles(array $to, array $cc, array $bcc): array
+    {
+        $rows = [];
+
+        foreach ([RecipientRole::Bcc->value => $bcc, RecipientRole::Cc->value => $cc, RecipientRole::To->value => $to] as $role => $ids) {
+            foreach ($ids as $id) {
+                $rows[$id] = ['role' => $role];
+            }
+        }
+
+        return $rows;
     }
 
     /**

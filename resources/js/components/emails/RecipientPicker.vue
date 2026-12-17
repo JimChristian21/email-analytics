@@ -11,7 +11,16 @@ import { Spinner } from '@/components/ui/spinner';
 import { search as searchRoute } from '@/routes/contacts';
 import type { ContactGroup, ContactOption } from '@/types';
 
-defineProps<{ groups: ContactGroup[] }>();
+const props = withDefaults(
+    defineProps<{
+        groups: ContactGroup[];
+        /** Distinguishes the ids when several pickers share a page. */
+        idPrefix?: string;
+        /** Visible field name, e.g. "To". */
+        label?: string;
+    }>(),
+    { idPrefix: 'recipient', label: '' },
+);
 
 const contacts = defineModel<ContactOption[]>('contacts', { required: true });
 const groupIds = defineModel<number[]>('groupIds', { required: true });
@@ -76,22 +85,24 @@ function toggleGroup(id: number, checked: boolean | 'indeterminate'): void {
 <template>
     <div class="space-y-6">
         <div class="space-y-2">
-            <Label for="recipient-search">Contacts</Label>
+            <Label :for="`${props.idPrefix}-search`">
+                {{ props.label ? `${props.label}: contacts` : 'Contacts' }}
+            </Label>
             <div class="relative">
                 <Input
-                    id="recipient-search"
+                    :id="`${props.idPrefix}-search`"
                     v-model="query"
                     type="search"
                     placeholder="Search contacts by name or email…"
                     autocomplete="off"
                     role="combobox"
                     :aria-expanded="results.length > 0"
-                    aria-controls="recipient-results"
+                    :aria-controls="`${props.idPrefix}-results`"
                 />
                 <Spinner v-if="loading" class="absolute top-2.5 right-3" />
                 <ul
                     v-if="results.length"
-                    id="recipient-results"
+                    :id="`${props.idPrefix}-results`"
                     role="listbox"
                     class="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-popover p-1 shadow-md"
                 >
@@ -137,7 +148,11 @@ function toggleGroup(id: number, checked: boolean | 'indeterminate'): void {
             <ul
                 v-if="contacts.length"
                 class="flex flex-wrap gap-2"
-                aria-label="Selected contacts"
+                :aria-label="
+                    props.label
+                        ? `Selected ${props.label} contacts`
+                        : 'Selected contacts'
+                "
             >
                 <li v-for="contact in contacts" :key="contact.id">
                     <Badge variant="secondary" class="gap-1 py-1 pr-1">
@@ -163,7 +178,9 @@ function toggleGroup(id: number, checked: boolean | 'indeterminate'): void {
         </div>
 
         <fieldset class="space-y-2">
-            <legend class="text-sm font-medium">Groups</legend>
+            <legend class="text-sm font-medium">
+                {{ props.label ? `${props.label}: groups` : 'Groups' }}
+            </legend>
             <p v-if="groups.length === 0" class="text-sm text-muted-foreground">
                 No groups yet.
             </p>
@@ -185,7 +202,7 @@ function toggleGroup(id: number, checked: boolean | 'indeterminate'): void {
             </div>
         </fieldset>
 
-        <p class="text-xs text-muted-foreground">
+        <p v-if="!props.label" class="text-xs text-muted-foreground">
             Duplicates across contacts and groups are sent once. Unsubscribed
             and suppressed contacts are skipped automatically.
         </p>

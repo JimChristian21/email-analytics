@@ -113,7 +113,17 @@ Status legend: `[x]` done · `[ ]` pending
 - 2026-12-17 — "Send me a copy" (compose → Options): one copy of the campaign to the signed-in
   user when it is dispatched (also for scheduled emails), from the same sender, subject "[Copy] …".
   Variables stay visible, attachments are named only, nothing is tracked and the copy is not a
-  recipient, so analytics are unaffected. No CC/BCC: every recipient gets an individual email.
+  recipient, so analytics are unaffected.
+- 2026-12-17 — Shared emails ("Recipients see each other", compose → Recipients): one message
+  addressed To/CC/BCC (`delivery_mode = shared`, roles on the `contact_email`/`contact_group_email`
+  pivots and on `email_recipients.role`). `DispatchEmail` resolves recipients per role (a contact in
+  several fields keeps To > CC > BCC) and queues one `SendSharedEmail`, which claims all pending
+  recipients and sends at most once. Not tracked (tracking is forced off), variables render empty,
+  no attachments (link a Document), at most 50 addresses (Resend's per-email cap). Marketing shared
+  emails ask for unsubscribe by reply (`List-Unsubscribe: mailto:`). Webhooks update every recipient
+  of the message, narrowed to the addresses the event names; a bounce/complaint that can't be pinned
+  to one address is recorded but changes no status and suppresses no one. Intended for the small
+  YDN groups; individual tracked emails stay the default.
 
 ## Known limitations / possible next steps
 

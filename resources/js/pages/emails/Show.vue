@@ -47,6 +47,7 @@ type RecipientRow = {
     name: string | null;
     status: RecipientStatus;
     status_label: string;
+    role: string;
     opens_count: number;
     clicks_count: number;
     link_clicks_count: number;
@@ -59,7 +60,8 @@ const props = defineProps<{
     email: Email;
     templateName: string | null;
     sender: { name: string | null; email: string };
-    audience: { contacts: number; groups: string[] };
+    /** Keyed by header field: to, and cc/bcc when used. */
+    audience: Record<string, { contacts: number; groups: string[] }>;
     metrics: Metrics;
     statusCounts: Record<string, number>;
     recipients: SimplePaginated<RecipientRow>;
@@ -88,6 +90,7 @@ const editable = computed(() =>
 const dispatched = computed(() =>
     ['sending', 'sent'].includes(props.email.status),
 );
+const shared = computed(() => props.email.delivery_mode === 'shared');
 
 function viewSummary(stats: { views: number; recipients: number }): string {
     if (stats.views === 0) {
@@ -188,6 +191,9 @@ async function cancelSchedule(): Promise<void> {
             email.track_clicks ? 'Clicks tracked' : 'Clicks not tracked'
         }}</Badge>
         <Badge v-if="email.is_marketing" variant="outline">Marketing</Badge>
+        <Badge v-if="shared" variant="outline"
+            >Shared: recipients see each other</Badge
+        >
     </div>
 
     <template v-if="dispatched">
@@ -213,11 +219,16 @@ async function cancelSchedule(): Promise<void> {
             <CardHeader>
                 <CardTitle>Audience</CardTitle>
             </CardHeader>
-            <CardContent class="text-sm">
-                <p>{{ audience.contacts }} individually selected contact(s)</p>
-                <p v-if="audience.groups.length">
-                    Groups: {{ audience.groups.join(', ') }}
-                </p>
+            <CardContent class="space-y-3 text-sm">
+                <div v-for="(field, role) in audience" :key="role">
+                    <p v-if="shared" class="font-medium uppercase">
+                        {{ role }}
+                    </p>
+                    <p>{{ field.contacts }} individually selected contact(s)</p>
+                    <p v-if="field.groups.length">
+                        Groups: {{ field.groups.join(', ') }}
+                    </p>
+                </div>
             </CardContent>
         </Card>
         <Card>
@@ -320,6 +331,7 @@ async function cancelSchedule(): Promise<void> {
                 <TableHeader>
                     <TableRow>
                         <TableHead>Recipient</TableHead>
+                        <TableHead v-if="shared">Field</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead class="text-right">Opens</TableHead>
                         <TableHead class="text-right">Link clicks</TableHead>
@@ -350,6 +362,11 @@ async function cancelSchedule(): Promise<void> {
                             >
                                 {{ recipient.error }}
                             </p>
+                        </TableCell>
+                        <TableCell v-if="shared">
+                            <Badge variant="outline">{{
+                                recipient.role
+                            }}</Badge>
                         </TableCell>
                         <TableCell>
                             <StatusBadge

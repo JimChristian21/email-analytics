@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DeliveryMode;
 use App\Enums\EmailStatus;
 use App\Enums\RecipientStatus;
 use App\Models\Concerns\HasSender;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $email_template_id
  * @property string $subject
  * @property string $html_body
+ * @property DeliveryMode $delivery_mode
  * @property string|null $from_name
  * @property string|null $from_email
  * @property EmailStatus $status
@@ -34,7 +36,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable([
-    'email_template_id', 'subject', 'from_name', 'from_email', 'html_body', 'is_marketing',
+    'email_template_id', 'subject', 'from_name', 'from_email', 'html_body', 'delivery_mode', 'is_marketing',
     'track_opens', 'track_clicks', 'copy_to', 'scheduled_at',
 ])]
 class Email extends Model
@@ -46,6 +48,7 @@ class Email extends Model
 
     protected $attributes = [
         'status' => 'draft',
+        'delivery_mode' => 'individual',
     ];
 
     protected static function booted(): void
@@ -70,7 +73,7 @@ class Email extends Model
      */
     public function contacts(): BelongsToMany
     {
-        return $this->belongsToMany(Contact::class);
+        return $this->belongsToMany(Contact::class)->withPivot('role');
     }
 
     /**
@@ -80,7 +83,7 @@ class Email extends Model
      */
     public function groups(): BelongsToMany
     {
-        return $this->belongsToMany(ContactGroup::class);
+        return $this->belongsToMany(ContactGroup::class)->withPivot('role');
     }
 
     /**
@@ -142,10 +145,19 @@ class Email extends Model
         ]);
     }
 
+    /**
+     * One email addressed To/CC/BCC, where recipients see each other.
+     */
+    public function isShared(): bool
+    {
+        return $this->delivery_mode === DeliveryMode::Shared;
+    }
+
     protected function casts(): array
     {
         return [
             'status' => EmailStatus::class,
+            'delivery_mode' => DeliveryMode::class,
             'is_marketing' => 'boolean',
             'track_opens' => 'boolean',
             'track_clicks' => 'boolean',
