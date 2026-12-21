@@ -48,7 +48,7 @@ class SendEmailCopy implements ShouldQueue
 
         $mailers->make($settings)->send(new RecipientMessage(
             new Address((string) $email->copy_to),
-            '[Copy] '.$email->subject,
+            $email->subject,
             $builder->buildCopy($email, $this->recipientCount),
             $settings,
             sender: $email->sender(),

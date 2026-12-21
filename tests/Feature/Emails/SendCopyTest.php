@@ -44,7 +44,7 @@ test('send me a copy delivers one untracked copy to the signed-in user', functio
 
     Mail::assertSentCount(3);
     Mail::assertSent(RecipientMessage::class, fn (RecipientMessage $mail) => $mail->hasTo($this->user->email)
-        && $mail->subjectLine === '[Copy] Hello {{first_name}}'
+        && $mail->subjectLine === 'Hello {{first_name}}'
         && $mail->envelope()->from?->address === 'info@xtrastock.ca'
         && $mail->unsubscribeUrl === null
         && str_contains($mail->body, 'Hi {{first_name}}')
@@ -98,7 +98,7 @@ test('a scheduled email sends the copy when it is dispatched', function () {
     $this->artisan('emails:dispatch-scheduled')->assertSuccessful();
 
     Mail::assertSent(RecipientMessage::class, fn (RecipientMessage $mail) => $mail->hasTo($this->user->email)
-        && str_starts_with($mail->subjectLine, '[Copy] '));
+        && $mail->subjectLine === 'Hello {{first_name}}');
 });
 
 test('the edit form shows whether a copy was requested', function () {

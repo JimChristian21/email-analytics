@@ -111,7 +111,7 @@ Status legend: `[x]` done · `[ ]` pending
   at its own address (the settings reply-to only applies to the default sender). The domain must
   be verified with the provider (Resend), otherwise those sends fail.
 - 2026-12-17 — "Send me a copy" (compose → Options): one copy of the campaign to the signed-in
-  user when it is dispatched (also for scheduled emails), from the same sender, subject "[Copy] …".
+  user when it is dispatched (also for scheduled emails), from the same sender and with the same subject.
   Variables stay visible, attachments are named only, nothing is tracked and the copy is not a
   recipient, so analytics are unaffected.
 - 2026-12-17 — Shared emails ("Recipients see each other", compose → Recipients): one message
