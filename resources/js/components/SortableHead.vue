@@ -31,7 +31,7 @@ const ariaSort = computed(() =>
             :class="
                 cn(
                     'inline-flex items-center gap-1 rounded-sm px-2 py-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                    align === 'right' ? '-mr-2 flex-row-reverse' : '-ml-2',
+                    align === 'right' ? '-mr-2' : '-ml-2',
                 )
             "
             @click="emit('toggle')"
