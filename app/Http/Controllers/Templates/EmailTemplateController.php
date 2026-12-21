@@ -3,31 +3,32 @@
 namespace App\Http\Controllers\Templates;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Templates\EmailTemplateIndexRequest;
 use App\Http\Requests\Templates\EmailTemplateRequest;
 use App\Http\Resources\EmailTemplateResource;
 use App\Models\EmailTemplate;
 use App\Services\TemplateRenderer;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class EmailTemplateController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(EmailTemplateIndexRequest $request): Response
     {
-        $search = $request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? null;
+        $search = $request->search();
 
         $templates = EmailTemplate::query()
             ->select(['id', 'name', 'subject', 'updated_at'])
             ->when($search, fn ($query, string $term) => $query->whereLike('name', '%'.$term.'%'))
-            ->latest('updated_at')
+            ->tap(fn ($query) => $request->sort()->apply($query, fn ($query) => $query->latest('updated_at')))
             ->paginate(20)
             ->withQueryString();
 
         return Inertia::render('templates/Index', [
             'templates' => EmailTemplateResource::collection($templates),
             'filters' => ['search' => $search],
+            'sort' => $request->sort()->toArray(),
         ]);
     }
 

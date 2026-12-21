@@ -15,6 +15,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SearchInput from '@/components/SearchInput.vue';
+import SortableHead from '@/components/SortableHead.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ import {
 } from '@/components/ui/table';
 import { useConfirm } from '@/composables/useConfirm';
 import { useFilters } from '@/composables/useFilters';
+import { useSort } from '@/composables/useSort';
 import { formatBytes, formatDateTime, formatNumber } from '@/lib/format';
 import { cancel, destroy, edit, index } from '@/routes/emails';
 import { show as downloadAttachment } from '@/routes/emails/attachments';
@@ -45,6 +47,7 @@ import type {
     Option,
     RecipientStatus,
     SimplePaginated,
+    SortState,
 } from '@/types';
 
 type RecipientRow = {
@@ -84,6 +87,7 @@ const props = defineProps<{
     >;
     documentViews: { name: string; views: number; recipients: number }[];
     filters: { search: string | null; status: string | null };
+    sort: SortState;
     recipientStatuses: Option[];
 }>();
 
@@ -94,8 +98,12 @@ defineOptions({
 const { confirm } = useConfirm();
 const { filters } = useFilters(
     { ...props.filters },
-    { only: ['recipients', 'filters'] },
+    { only: ['recipients', 'filters', 'sort'] },
 );
+const { direction, toggle } = useSort(() => props.sort, {
+    descFirst: ['opens', 'link_clicks', 'files', 'sent'],
+    only: ['recipients', 'sort'],
+});
 
 const editable = computed(() =>
     ['draft', 'scheduled'].includes(props.email.status),
@@ -424,19 +432,51 @@ async function cancelSchedule(): Promise<void> {
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Recipient</TableHead>
-                        <TableHead v-if="shared">Field</TableHead>
-                        <TableHead>Status</TableHead>
+                        <SortableHead
+                            label="Recipient"
+                            :direction="direction('recipient')"
+                            @toggle="toggle('recipient')"
+                        />
+                        <SortableHead
+                            v-if="shared"
+                            label="Field"
+                            :direction="direction('role')"
+                            @toggle="toggle('role')"
+                        />
+                        <SortableHead
+                            label="Status"
+                            :direction="direction('status')"
+                            @toggle="toggle('status')"
+                        />
                         <template v-if="!shared">
-                            <TableHead class="text-right">Opens</TableHead>
-                            <TableHead class="text-right"
-                                >Link clicks</TableHead
-                            >
-                            <TableHead class="text-right"
-                                >Files opened</TableHead
-                            >
+                            <SortableHead
+                                label="Opens"
+                                align="right"
+                                class="text-right"
+                                :direction="direction('opens')"
+                                @toggle="toggle('opens')"
+                            />
+                            <SortableHead
+                                label="Link clicks"
+                                align="right"
+                                class="text-right"
+                                :direction="direction('link_clicks')"
+                                @toggle="toggle('link_clicks')"
+                            />
+                            <SortableHead
+                                label="Files opened"
+                                align="right"
+                                class="text-right"
+                                :direction="direction('files')"
+                                @toggle="toggle('files')"
+                            />
                         </template>
-                        <TableHead class="hidden md:table-cell">Sent</TableHead>
+                        <SortableHead
+                            label="Sent"
+                            class="hidden md:table-cell"
+                            :direction="direction('sent')"
+                            @toggle="toggle('sent')"
+                        />
                     </TableRow>
                 </TableHeader>
                 <TableBody>

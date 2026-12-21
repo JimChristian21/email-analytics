@@ -2,12 +2,16 @@
 
 namespace App\Http\Requests\Analytics;
 
+use App\Http\Requests\Concerns\SortsResults;
+use App\Http\Requests\Emails\EmailPerformanceSorts;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class DateRangeRequest extends FormRequest
 {
+    use SortsResults;
+
     public const int DEFAULT_DAYS = 30;
 
     public const int MAX_DAYS = 366;
@@ -20,6 +24,7 @@ class DateRangeRequest extends FormRequest
         return [
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            ...$this->sortRules(),
         ];
     }
 
@@ -52,5 +57,13 @@ class DateRangeRequest extends FormRequest
     public function range(): array
     {
         return ['from' => $this->from()->toDateString(), 'to' => $this->to()->toDateString()];
+    }
+
+    /**
+     * Sorting of the email performance table on the analytics page.
+     */
+    protected function sortable(): array
+    {
+        return EmailPerformanceSorts::columns();
     }
 }

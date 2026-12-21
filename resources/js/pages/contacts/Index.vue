@@ -8,6 +8,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SearchInput from '@/components/SearchInput.vue';
+import SortableHead from '@/components/SortableHead.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,6 +23,7 @@ import {
 } from '@/components/ui/table';
 import { useConfirm } from '@/composables/useConfirm';
 import { useFilters } from '@/composables/useFilters';
+import { useSort } from '@/composables/useSort';
 import { formatDate } from '@/lib/format';
 import {
     bulk,
@@ -33,7 +35,13 @@ import {
     show,
 } from '@/routes/contacts';
 import { index as groupsIndex } from '@/routes/groups';
-import type { Contact, ContactGroup, Option, Paginated } from '@/types';
+import type {
+    Contact,
+    ContactGroup,
+    Option,
+    Paginated,
+    SortState,
+} from '@/types';
 
 const props = defineProps<{
     contacts: Paginated<Contact>;
@@ -43,6 +51,7 @@ const props = defineProps<{
         status: string | null;
         group: number | null;
     };
+    sort: SortState;
     statuses: Option[];
 }>();
 
@@ -52,6 +61,9 @@ defineOptions({
 
 const { filters } = useFilters({ ...props.filters });
 const { confirm } = useConfirm();
+const { direction, toggle: toggleSort } = useSort(() => props.sort, {
+    descFirst: ['created_at'],
+});
 
 const groupOptions = computed(() =>
     props.groups.map((group) => ({ value: group.id, label: group.name })),
@@ -234,11 +246,29 @@ async function remove(contact: Contact): Promise<void> {
                             @update:model-value="toggleAll"
                         />
                     </TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead class="hidden md:table-cell">Company</TableHead>
+                    <SortableHead
+                        label="Contact"
+                        :direction="direction('contact')"
+                        @toggle="toggleSort('contact')"
+                    />
+                    <SortableHead
+                        label="Company"
+                        class="hidden md:table-cell"
+                        :direction="direction('company')"
+                        @toggle="toggleSort('company')"
+                    />
                     <TableHead class="hidden lg:table-cell">Groups</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead class="hidden md:table-cell">Added</TableHead>
+                    <SortableHead
+                        label="Status"
+                        :direction="direction('status')"
+                        @toggle="toggleSort('status')"
+                    />
+                    <SortableHead
+                        label="Added"
+                        class="hidden md:table-cell"
+                        :direction="direction('created_at')"
+                        @toggle="toggleSort('created_at')"
+                    />
                     <TableHead class="w-24"
                         ><span class="sr-only">Actions</span></TableHead
                     >

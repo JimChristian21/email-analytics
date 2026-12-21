@@ -10,13 +10,21 @@ import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { index } from '@/routes/analytics';
-import type { DailyPoint, DateRange, Email, Metrics, Paginated } from '@/types';
+import type {
+    DailyPoint,
+    DateRange,
+    Email,
+    Metrics,
+    Paginated,
+    SortState,
+} from '@/types';
 
 defineProps<{
     range: DateRange;
     metrics: Metrics;
     daily: DailyPoint[];
     emails: Paginated<Email>;
+    sort: SortState;
 }>();
 
 defineOptions({
@@ -55,7 +63,7 @@ defineOptions({
             title="No emails sent in this period"
         />
         <template v-else>
-            <EmailPerformanceTable :emails="emails.data" />
+            <EmailPerformanceTable :emails="emails.data" :sort="sort" />
             <DataPagination
                 :from="emails.meta.from"
                 :to="emails.meta.to"

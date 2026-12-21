@@ -16,6 +16,7 @@ import DataPagination from '@/components/DataPagination.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SortableHead from '@/components/SortableHead.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -37,6 +38,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useConfirm } from '@/composables/useConfirm';
+import { useSort } from '@/composables/useSort';
 import {
     formatBytes,
     formatDate,
@@ -44,10 +46,11 @@ import {
     formatNumber,
 } from '@/lib/format';
 import { destroy, index, store, update } from '@/routes/documents';
-import type { Document, Paginated } from '@/types';
+import type { Document, Paginated, SortState } from '@/types';
 
 const props = defineProps<{
     documents: Paginated<Document>;
+    sort: SortState;
     maxFileKb: number;
 }>();
 
@@ -58,6 +61,9 @@ defineOptions({
 });
 
 const { confirm } = useConfirm();
+const { direction, toggle } = useSort(() => props.sort, {
+    descFirst: ['emails', 'views', 'recipients', 'share_opens'],
+});
 
 const uploadOpen = ref(false);
 const uploadForm = useForm<{ name: string; file: File | null }>({
@@ -191,13 +197,39 @@ function copyHtml(document: Document): Promise<void> {
         <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>Document</TableHead>
-                    <TableHead class="hidden text-right md:table-cell"
-                        >Emails</TableHead
-                    >
-                    <TableHead class="text-right">Email views</TableHead>
-                    <TableHead class="text-right">Recipients</TableHead>
-                    <TableHead class="text-right">Share opens</TableHead>
+                    <SortableHead
+                        label="Document"
+                        :direction="direction('name')"
+                        @toggle="toggle('name')"
+                    />
+                    <SortableHead
+                        label="Emails"
+                        align="right"
+                        class="hidden text-right md:table-cell"
+                        :direction="direction('emails')"
+                        @toggle="toggle('emails')"
+                    />
+                    <SortableHead
+                        label="Email views"
+                        align="right"
+                        class="text-right"
+                        :direction="direction('views')"
+                        @toggle="toggle('views')"
+                    />
+                    <SortableHead
+                        label="Recipients"
+                        align="right"
+                        class="text-right"
+                        :direction="direction('recipients')"
+                        @toggle="toggle('recipients')"
+                    />
+                    <SortableHead
+                        label="Share opens"
+                        align="right"
+                        class="text-right"
+                        :direction="direction('share_opens')"
+                        @toggle="toggle('share_opens')"
+                    />
                     <TableHead class="w-48"
                         ><span class="sr-only">Actions</span></TableHead
                     >

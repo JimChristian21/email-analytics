@@ -4,6 +4,7 @@ import { reactive } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { sortFromUrl } from '@/lib/sort';
 import type { DateRange } from '@/types';
 
 const props = defineProps<{ range: DateRange }>();
@@ -25,7 +26,7 @@ function isoDate(date: Date): string {
 function apply(): void {
     router.get(
         window.location.pathname,
-        { ...local },
+        { ...sortFromUrl(), ...local },
         {
             preserveScroll: true,
             preserveState: true,

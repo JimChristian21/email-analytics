@@ -10,11 +10,12 @@ import SearchInput from '@/components/SearchInput.vue';
 import { Button } from '@/components/ui/button';
 import { useFilters } from '@/composables/useFilters';
 import { create, index } from '@/routes/emails';
-import type { Email, Option, Paginated } from '@/types';
+import type { Email, Option, Paginated, SortState } from '@/types';
 
 const props = defineProps<{
     emails: Paginated<Email>;
     filters: { search: string | null; status: string | null };
+    sort: SortState;
     statuses: Option[];
 }>();
 
@@ -61,7 +62,7 @@ const { filters } = useFilters({ ...props.filters });
     </EmptyState>
 
     <template v-else>
-        <EmailPerformanceTable :emails="emails.data" show-status />
+        <EmailPerformanceTable :emails="emails.data" :sort="sort" show-status />
         <DataPagination
             :from="emails.meta.from"
             :to="emails.meta.to"

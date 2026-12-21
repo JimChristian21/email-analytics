@@ -138,6 +138,15 @@ Status legend: `[x]` done · `[ ]` pending
   `unsubscribe/` and `email-assets/` (its root redirects to the brand's website), and tracked
   redirects to app URLs stay on the link domain. Needs DNS + a Forge domain alias and TLS
   certificate for the host before it is configured.
+- 2026-12-21 — Sortable tables: every table header with data sorts (`SortableHead`): click for
+  ascending (descending first for numbers and dates), again for the other way, a third time for the
+  default order. Paginated lists sort on the server across all pages via `?sort=&direction=`
+  (`useSort`; filters, date range and page links keep it, a new sort returns to page 1). Each list's
+  Form Request allows only its own keys (`SortsResults` → `Sort`), columns never come from the
+  request, and ties are broken by id so pages stay stable. Lists with computed columns (emails and
+  analytics: open rate, CTR; recipients: link clicks) select from a subquery so the count aliases
+  are sortable on MySQL and SQLite. The analytics day table sorts in the page (`useLocalSort`).
+  Not sortable: contact groups (many per contact) and action columns.
 
 ## Known limitations / possible next steps
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Contacts;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Contacts\ContactGroupIndexRequest;
 use App\Http\Requests\Contacts\ContactGroupRequest;
 use App\Http\Resources\ContactGroupResource;
 use App\Models\ContactGroup;
@@ -12,12 +13,16 @@ use Inertia\Response;
 
 class ContactGroupController extends Controller
 {
-    public function index(): Response
+    public function index(ContactGroupIndexRequest $request): Response
     {
+        $groups = $request->sort()
+            ->apply(ContactGroup::query()->withCount('contacts'), fn ($query) => $query->orderBy('name'))
+            ->paginate(25)
+            ->withQueryString();
+
         return Inertia::render('contacts/Groups', [
-            'groups' => ContactGroupResource::collection(
-                ContactGroup::query()->withCount('contacts')->orderBy('name')->paginate(25),
-            ),
+            'groups' => ContactGroupResource::collection($groups),
+            'sort' => $request->sort()->toArray(),
         ]);
     }
 

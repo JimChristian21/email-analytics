@@ -6,6 +6,7 @@ import DataPagination from '@/components/DataPagination.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SortableHead from '@/components/SortableHead.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -27,11 +28,15 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { useConfirm } from '@/composables/useConfirm';
+import { useSort } from '@/composables/useSort';
 import { index as contactsIndex } from '@/routes/contacts';
 import { destroy, index, store, update } from '@/routes/groups';
-import type { ContactGroup, Paginated } from '@/types';
+import type { ContactGroup, Paginated, SortState } from '@/types';
 
-defineProps<{ groups: Paginated<ContactGroup> }>();
+const props = defineProps<{
+    groups: Paginated<ContactGroup>;
+    sort: SortState;
+}>();
 
 defineOptions({
     layout: {
@@ -43,6 +48,9 @@ defineOptions({
 });
 
 const { confirm } = useConfirm();
+const { direction, toggle } = useSort(() => props.sort, {
+    descFirst: ['contacts'],
+});
 const open = ref(false);
 const editing = ref<ContactGroup | null>(null);
 const form = useForm({ name: '', description: '' });
@@ -100,11 +108,24 @@ async function remove(group: ContactGroup): Promise<void> {
         <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead class="hidden md:table-cell"
-                        >Description</TableHead
-                    >
-                    <TableHead class="text-right">Contacts</TableHead>
+                    <SortableHead
+                        label="Name"
+                        :direction="direction('name')"
+                        @toggle="toggle('name')"
+                    />
+                    <SortableHead
+                        label="Description"
+                        class="hidden md:table-cell"
+                        :direction="direction('description')"
+                        @toggle="toggle('description')"
+                    />
+                    <SortableHead
+                        label="Contacts"
+                        align="right"
+                        class="text-right"
+                        :direction="direction('contacts')"
+                        @toggle="toggle('contacts')"
+                    />
                     <TableHead class="w-24"
                         ><span class="sr-only">Actions</span></TableHead
                     >

@@ -1,19 +1,28 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import SortableHead from '@/components/SortableHead.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import {
     Table,
     TableBody,
     TableCell,
-    TableHead,
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useSort } from '@/composables/useSort';
 import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 import { show } from '@/routes/emails';
-import type { Email } from '@/types';
+import type { Email, SortState } from '@/types';
 
-defineProps<{ emails: Email[]; showStatus?: boolean }>();
+const props = defineProps<{
+    emails: Email[];
+    sort: SortState;
+    showStatus?: boolean;
+}>();
+
+const { direction, toggle } = useSort(() => props.sort, {
+    descFirst: ['recipients', 'sent', 'open_rate', 'ctr', 'date'],
+});
 
 function reached(email: Email): number {
     return Math.max(
@@ -34,15 +43,51 @@ function rate(part: number | undefined, email: Email): string {
         <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>Subject</TableHead>
-                    <TableHead v-if="showStatus">Status</TableHead>
-                    <TableHead class="hidden text-right sm:table-cell"
-                        >Recipients</TableHead
-                    >
-                    <TableHead class="text-right">Sent</TableHead>
-                    <TableHead class="text-right">Open rate</TableHead>
-                    <TableHead class="text-right">CTR</TableHead>
-                    <TableHead class="hidden lg:table-cell">Date</TableHead>
+                    <SortableHead
+                        label="Subject"
+                        :direction="direction('subject')"
+                        @toggle="toggle('subject')"
+                    />
+                    <SortableHead
+                        v-if="showStatus"
+                        label="Status"
+                        :direction="direction('status')"
+                        @toggle="toggle('status')"
+                    />
+                    <SortableHead
+                        label="Recipients"
+                        align="right"
+                        class="hidden text-right sm:table-cell"
+                        :direction="direction('recipients')"
+                        @toggle="toggle('recipients')"
+                    />
+                    <SortableHead
+                        label="Sent"
+                        align="right"
+                        class="text-right"
+                        :direction="direction('sent')"
+                        @toggle="toggle('sent')"
+                    />
+                    <SortableHead
+                        label="Open rate"
+                        align="right"
+                        class="text-right"
+                        :direction="direction('open_rate')"
+                        @toggle="toggle('open_rate')"
+                    />
+                    <SortableHead
+                        label="CTR"
+                        align="right"
+                        class="text-right"
+                        :direction="direction('ctr')"
+                        @toggle="toggle('ctr')"
+                    />
+                    <SortableHead
+                        label="Date"
+                        class="hidden lg:table-cell"
+                        :direction="direction('date')"
+                        @toggle="toggle('date')"
+                    />
                 </TableRow>
             </TableHeader>
             <TableBody>

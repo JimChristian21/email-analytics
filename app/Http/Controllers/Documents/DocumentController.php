@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Documents;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Documents\DocumentIndexRequest;
 use App\Http\Requests\Documents\DocumentRequest;
 use App\Http\Resources\DocumentResource;
 use App\Models\Document;
@@ -14,7 +15,7 @@ use Inertia\Response;
 
 class DocumentController extends Controller
 {
-    public function index(): Response
+    public function index(DocumentIndexRequest $request): Response
     {
         $documents = Document::query()
             ->withCount([
@@ -24,11 +25,13 @@ class DocumentController extends Controller
                 'shareOpens',
             ])
             ->withMax('shareOpens', 'opened_at')
-            ->latest()
-            ->paginate(25);
+            ->tap(fn ($query) => $request->sort()->apply($query, fn ($query) => $query->latest()))
+            ->paginate(25)
+            ->withQueryString();
 
         return Inertia::render('documents/Index', [
             'documents' => DocumentResource::collection($documents),
+            'sort' => $request->sort()->toArray(),
             'maxFileKb' => DocumentRequest::MAX_FILE_KB,
         ]);
     }

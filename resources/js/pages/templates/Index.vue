@@ -5,6 +5,7 @@ import DataPagination from '@/components/DataPagination.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SearchInput from '@/components/SearchInput.vue';
+import SortableHead from '@/components/SortableHead.vue';
 import { Button } from '@/components/ui/button';
 import {
     Table,
@@ -16,13 +17,15 @@ import {
 } from '@/components/ui/table';
 import { useConfirm } from '@/composables/useConfirm';
 import { useFilters } from '@/composables/useFilters';
+import { useSort } from '@/composables/useSort';
 import { formatDateTime } from '@/lib/format';
 import { create, destroy, duplicate, edit, index } from '@/routes/templates';
-import type { EmailTemplate, Paginated } from '@/types';
+import type { EmailTemplate, Paginated, SortState } from '@/types';
 
 const props = defineProps<{
     templates: Paginated<EmailTemplate>;
     filters: { search: string | null };
+    sort: SortState;
 }>();
 
 defineOptions({
@@ -31,6 +34,9 @@ defineOptions({
 
 const { filters } = useFilters({ ...props.filters });
 const { confirm } = useConfirm();
+const { direction, toggle } = useSort(() => props.sort, {
+    descFirst: ['updated_at'],
+});
 
 async function remove(template: EmailTemplate): Promise<void> {
     const confirmed = await confirm({
@@ -75,9 +81,23 @@ async function remove(template: EmailTemplate): Promise<void> {
         <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead class="hidden md:table-cell">Subject</TableHead>
-                    <TableHead class="hidden md:table-cell">Updated</TableHead>
+                    <SortableHead
+                        label="Name"
+                        :direction="direction('name')"
+                        @toggle="toggle('name')"
+                    />
+                    <SortableHead
+                        label="Subject"
+                        class="hidden md:table-cell"
+                        :direction="direction('subject')"
+                        @toggle="toggle('subject')"
+                    />
+                    <SortableHead
+                        label="Updated"
+                        class="hidden md:table-cell"
+                        :direction="direction('updated_at')"
+                        @toggle="toggle('updated_at')"
+                    />
                     <TableHead class="w-32"
                         ><span class="sr-only">Actions</span></TableHead
                     >

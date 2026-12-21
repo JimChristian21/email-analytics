@@ -13,10 +13,13 @@ class AnalyticsController extends Controller
 {
     public function __invoke(DateRangeRequest $request, AnalyticsService $analytics): Response
     {
-        $emails = Email::query()
+        $performance = Email::query()
             ->withEngagementCounts()
-            ->whereBetween('sent_at', [$request->from(), $request->to()])
-            ->latest('sent_at')
+            ->whereBetween('sent_at', [$request->from(), $request->to()]);
+
+        // From a subquery, so sorts can use the engagement count aliases.
+        $emails = $request->sort()
+            ->apply(Email::query()->fromSub($performance, 'emails'), fn ($query) => $query->latest('sent_at'))
             ->paginate(15)
             ->withQueryString();
 
@@ -25,6 +28,7 @@ class AnalyticsController extends Controller
             'metrics' => $analytics->summary($request->from(), $request->to()),
             'daily' => $analytics->daily($request->from(), $request->to()),
             'emails' => EmailResource::collection($emails),
+            'sort' => $request->sort()->toArray(),
         ]);
     }
 }

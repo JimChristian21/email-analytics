@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Contacts;
 
 use App\Enums\ContactStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Contacts\ContactHistoryRequest;
 use App\Http\Requests\Contacts\ContactIndexRequest;
 use App\Http\Requests\Contacts\ContactRequest;
 use App\Http\Resources\ContactResource;
@@ -26,7 +27,7 @@ class ContactController extends Controller
             ->search($filters['search'])
             ->withStatus($request->status())
             ->inGroup($filters['group'])
-            ->latest('id')
+            ->tap(fn ($query) => $request->sort()->apply($query, fn ($query) => $query->latest('id')))
             ->paginate(25)
             ->withQueryString();
 
@@ -34,6 +35,7 @@ class ContactController extends Controller
             'contacts' => ContactResource::collection($contacts),
             'groups' => $this->groupOptions(),
             'filters' => $filters,
+            'sort' => $request->sort()->toArray(),
             'statuses' => $this->statusOptions(),
         ]);
     }
@@ -60,14 +62,14 @@ class ContactController extends Controller
         return to_route('contacts.show', $contact);
     }
 
-    public function show(Contact $contact): Response
+    public function show(ContactHistoryRequest $request, Contact $contact): Response
     {
         $contact->load('groups:id,name');
 
-        $history = $contact->emailRecipients()
-            ->with('message:id,subject')
-            ->latest('id')
+        $history = $request->sort()
+            ->apply($contact->emailRecipients()->with('message:id,subject'), fn ($query) => $query->latest('id'))
             ->paginate(15)
+            ->withQueryString()
             ->through(fn (EmailRecipient $recipient) => [
                 'id' => $recipient->id,
                 'email_id' => $recipient->email_id,
@@ -82,6 +84,7 @@ class ContactController extends Controller
         return Inertia::render('contacts/Show', [
             'contact' => ContactResource::make($contact)->resolve(),
             'history' => $history,
+            'sort' => $request->sort()->toArray(),
         ]);
     }
 

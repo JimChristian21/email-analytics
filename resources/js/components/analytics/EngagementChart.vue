@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { VisAxis, VisLine, VisXYContainer } from '@unovis/vue';
 import { computed, ref } from 'vue';
+import SortableHead from '@/components/SortableHead.vue';
 import { Button } from '@/components/ui/button';
 import type { ChartConfig } from '@/components/ui/chart';
 import {
@@ -14,10 +15,10 @@ import {
     Table,
     TableBody,
     TableCell,
-    TableHead,
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useLocalSort } from '@/composables/useSort';
 import { formatDate, formatNumber } from '@/lib/format';
 import type { DailyPoint } from '@/types';
 
@@ -34,6 +35,23 @@ const config = {
 
 const keys: SeriesKey[] = ['sent', 'opens', 'clicks'];
 const showTable = ref(false);
+
+// All days are on the page, so the table sorts them here.
+const {
+    sorted: rows,
+    direction,
+    toggle,
+} = useLocalSort(
+    () => props.data,
+    {
+        date: (point) => point.date,
+        sent: (point) => point.sent,
+        opens: (point) => point.opens,
+        clicks: (point) => point.clicks,
+        bounces: (point) => point.bounces,
+    },
+    { descFirst: ['sent', 'opens', 'clicks', 'bounces'] },
+);
 
 const points = computed(() =>
     props.data.map((point) => ({
@@ -135,15 +153,43 @@ const tooltip = componentToString(config, ChartTooltipContent, {
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead class="text-right">Sent</TableHead>
-                        <TableHead class="text-right">Opens</TableHead>
-                        <TableHead class="text-right">Clicks</TableHead>
-                        <TableHead class="text-right">Bounces</TableHead>
+                        <SortableHead
+                            label="Date"
+                            :direction="direction('date')"
+                            @toggle="toggle('date')"
+                        />
+                        <SortableHead
+                            label="Sent"
+                            align="right"
+                            class="text-right"
+                            :direction="direction('sent')"
+                            @toggle="toggle('sent')"
+                        />
+                        <SortableHead
+                            label="Opens"
+                            align="right"
+                            class="text-right"
+                            :direction="direction('opens')"
+                            @toggle="toggle('opens')"
+                        />
+                        <SortableHead
+                            label="Clicks"
+                            align="right"
+                            class="text-right"
+                            :direction="direction('clicks')"
+                            @toggle="toggle('clicks')"
+                        />
+                        <SortableHead
+                            label="Bounces"
+                            align="right"
+                            class="text-right"
+                            :direction="direction('bounces')"
+                            @toggle="toggle('bounces')"
+                        />
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    <TableRow v-for="point in data" :key="point.date">
+                    <TableRow v-for="point in rows" :key="point.date">
                         <TableCell>{{
                             formatDate(`${point.date}T00:00:00`)
                         }}</TableCell>

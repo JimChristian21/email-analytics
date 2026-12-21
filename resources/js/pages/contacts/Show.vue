@@ -4,6 +4,7 @@ import { Mail, Pencil, Trash2 } from '@lucide/vue';
 import DataPagination from '@/components/DataPagination.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SortableHead from '@/components/SortableHead.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,10 +24,16 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useConfirm } from '@/composables/useConfirm';
+import { useSort } from '@/composables/useSort';
 import { formatDateTime } from '@/lib/format';
 import { destroy, edit, index, subscription } from '@/routes/contacts';
 import { show as showEmail } from '@/routes/emails';
-import type { Contact, RecipientStatus, SimplePaginated } from '@/types';
+import type {
+    Contact,
+    RecipientStatus,
+    SimplePaginated,
+    SortState,
+} from '@/types';
 
 type HistoryItem = {
     id: number;
@@ -42,6 +49,7 @@ type HistoryItem = {
 const props = defineProps<{
     contact: Contact;
     history: SimplePaginated<HistoryItem>;
+    sort: SortState;
 }>();
 
 defineOptions({
@@ -49,6 +57,10 @@ defineOptions({
 });
 
 const { confirm } = useConfirm();
+const { direction, toggle } = useSort(() => props.sort, {
+    descFirst: ['opens', 'clicks', 'sent'],
+    only: ['history', 'sort'],
+});
 
 type SubscriptionAction =
     | 'unsubscribe'
@@ -197,11 +209,36 @@ async function remove(): Promise<void> {
             <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Subject</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead class="text-right">Opens</TableHead>
-                        <TableHead class="text-right">Clicks</TableHead>
-                        <TableHead class="hidden md:table-cell">Sent</TableHead>
+                        <SortableHead
+                            label="Subject"
+                            :direction="direction('subject')"
+                            @toggle="toggle('subject')"
+                        />
+                        <SortableHead
+                            label="Status"
+                            :direction="direction('status')"
+                            @toggle="toggle('status')"
+                        />
+                        <SortableHead
+                            label="Opens"
+                            align="right"
+                            class="text-right"
+                            :direction="direction('opens')"
+                            @toggle="toggle('opens')"
+                        />
+                        <SortableHead
+                            label="Clicks"
+                            align="right"
+                            class="text-right"
+                            :direction="direction('clicks')"
+                            @toggle="toggle('clicks')"
+                        />
+                        <SortableHead
+                            label="Sent"
+                            class="hidden md:table-cell"
+                            :direction="direction('sent')"
+                            @toggle="toggle('sent')"
+                        />
                     </TableRow>
                 </TableHeader>
                 <TableBody>

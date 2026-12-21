@@ -10,6 +10,8 @@ use App\Enums\EmailStatus;
 use App\Enums\RecipientRole;
 use App\Enums\RecipientStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Emails\EmailIndexRequest;
+use App\Http\Requests\Emails\EmailRecipientIndexRequest;
 use App\Http\Requests\Emails\EmailRequest;
 use App\Http\Resources\EmailResource;
 use App\Models\Contact;
@@ -23,30 +25,30 @@ use App\Services\TemplateRenderer;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class EmailController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(EmailIndexRequest $request): Response
     {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', Rule::enum(EmailStatus::class)],
-        ]);
+        $filters = $request->filters();
 
-        $emails = Email::query()
+        $performance = Email::query()
             ->withEngagementCounts()
-            ->when($filters['search'] ?? null, fn ($query, string $term) => $query->whereLike('subject', '%'.$term.'%'))
-            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
-            ->latest('id')
+            ->when($filters['search'], fn ($query, string $term) => $query->whereLike('subject', '%'.$term.'%'))
+            ->when($filters['status'], fn ($query, string $status) => $query->where('status', $status));
+
+        // From a subquery, so sorts can use the engagement count aliases.
+        $emails = $request->sort()
+            ->apply(Email::query()->fromSub($performance, 'emails'), fn ($query) => $query->latest('id'))
             ->paginate(20)
             ->withQueryString();
 
         return Inertia::render('emails/Index', [
             'emails' => EmailResource::collection($emails),
-            'filters' => ['search' => $filters['search'] ?? null, 'status' => $filters['status'] ?? null],
+            'filters' => $filters,
+            'sort' => $request->sort()->toArray(),
             'statuses' => array_map(
                 fn (EmailStatus $status) => ['value' => $status->value, 'label' => $status->label()],
                 EmailStatus::cases(),
@@ -82,22 +84,22 @@ class EmailController extends Controller
         return $this->afterSave($email, $request->intent(), $dispatch);
     }
 
-    public function show(Request $request, Email $email, AnalyticsService $analytics): Response
+    public function show(EmailRecipientIndexRequest $request, Email $email, AnalyticsService $analytics): Response
     {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', Rule::enum(RecipientStatus::class)],
-        ]);
+        $filters = $request->filters();
 
-        $recipients = $email->recipients()
-            ->when($filters['search'] ?? null, fn ($query, string $term) => $query->whereLike('email', '%'.$term.'%'))
-            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+        $rows = $email->recipients()
+            ->when($filters['search'], fn ($query, string $term) => $query->whereLike('email', '%'.$term.'%'))
+            ->when($filters['status'], fn ($query, string $status) => $query->where('status', $status))
             // Files opened: attachment downloads plus views of linked documents.
             ->withCount(['events as files_count' => fn ($query) => $query->where(
                 fn ($files) => $files->whereNotNull('email_attachment_id')
                     ->orWhereHas('link', fn ($link) => $link->whereNotNull('document_id')),
-            )])
-            ->orderBy('id')
+            )]);
+
+        // From a subquery, so sorts can use the files_count alias.
+        $recipients = $request->sort()
+            ->apply(EmailRecipient::query()->fromSub($rows->getQuery(), 'email_recipients'), fn ($query) => $query->orderBy('id'))
             ->paginate(25)
             ->withQueryString()
             ->through(fn (EmailRecipient $recipient) => [
@@ -135,7 +137,8 @@ class EmailController extends Controller
             'recipients' => $recipients,
             'attachmentDownloads' => $analytics->attachmentDownloads($email),
             'documentViews' => $analytics->documentViews($email),
-            'filters' => ['search' => $filters['search'] ?? null, 'status' => $filters['status'] ?? null],
+            'filters' => $filters,
+            'sort' => $request->sort()->toArray(),
             'recipientStatuses' => array_map(
                 fn (RecipientStatus $status) => ['value' => $status->value, 'label' => $status->label()],
                 RecipientStatus::cases(),
